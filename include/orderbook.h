@@ -96,13 +96,13 @@ namespace me {
             }
 
         private:
-            std::vector<Trade> match(Order& order) { // refactor to only pass in order
+            std::vector<Trade> match(Order& order) { 
                 Price price = order.price; 
                 std::vector<Trade> tradelist; 
                 
                 if (order.side == Side::Buy) {
-                    while (!asks.empty() && (order.type == OrderType::Market || price >= asks.begin()->first)) { // the comparator depends on comp 
-                        PriceLevel& pricelevel = asks.begin()->second; // don't use this after if the pricelevel is to be deleted 
+                    while (!asks.empty() && (order.type == OrderType::Market || price >= asks.begin()->first)) { 
+                        PriceLevel& pricelevel = asks.begin()->second; 
                         Quantity decrement = std::min(order.quantity, pricelevel.head->quantity); 
                         order.quantity -= decrement; 
                         pricelevel.head->quantity -= decrement; 
@@ -148,7 +148,7 @@ namespace me {
                 Order* slot = pool.allocate(); 
                 if (slot == nullptr) return nullptr; // not enough space
 
-                slot = std::construct_at(slot, order); 
+                std::construct_at(slot, order); 
                 if (slot->side == Side::Buy) bids[slot->price].append(slot);
                 else                         asks[slot->price].append(slot);
 
@@ -157,9 +157,8 @@ namespace me {
             }
             MemoryPool<Order, ORDER_CAPACITY> pool; 
 
-            std::map<Price, PriceLevel> asks; // sorted list for asks. ascending (best ask is lowest)
-
-            std::map<Price, PriceLevel, std::greater<Price>> bids; // sorted list for bids. descending (best bid is highest) 
+            std::map<Price, PriceLevel> asks; 
+            std::map<Price, PriceLevel, std::greater<Price>> bids; 
             
             std::unordered_map<OrderId, Order*> lookup; // O(1) lookup
         };
