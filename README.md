@@ -2,9 +2,7 @@
 
 A limit order book and matching engine written in C++23. 
 
-Work in Progress: The core matching logic works and is covered by tests. I'm currently refactoring the code, especially `Orderbook`, to make it more readable and to follow design principles such as SOLID.
-
-## Features
+## Current Features
 
 - Limit and market orders
 - Order cancellation by ID in O(1) lookup
@@ -14,6 +12,19 @@ Work in Progress: The core matching logic works and is covered by tests. I'm cur
 - Debug invariant checks for every price level
 - Unit tests with GoogleTest and a benchmark with Google Benchmark
 
+## To-do
+- Add compatibility with Databento MBO L3 Data, and benchmark with a stream of data instead of randomly generated orders
+  - Includes adding methods for Modify (M), and Clear (R). Databento's normalized MBO schema has 4 actions (Add, Modify, Cancel, Clear) 
+- Refactor Orderbook to avoid duplicate code, using techniques such as if constexpr compile time evaluation
+- Refactor Orderbook and tests so that addOrder returns a callback instead of a std::vector<Trades> to avoid heap allocation in the hot-path
+- Other various optimizations, including 
+- Show performance differences before and after optimizations
+- Introduce multithreading: using a lock-free SPSC queue, and benchmark. 
+
+## Key Takeaways and Learnings
+- Software Design: 
+- Optimizations:
+- 
 ## Project Structure
 
 ```
@@ -107,9 +118,6 @@ cmake --build build-asan
 ctest --test-dir build-asan
 ```
 
-### Benchmark
-
-`src/benchmark.cpp` generates 1,000,000 seeded random orders around a mid price (most rest, some cross, 5% are market orders) and cancels an earlier order on every 4th add. Build it in Release mode for meaningful numbers.
 
 ## Bug Log
 
@@ -126,3 +134,5 @@ ctest --test-dir build-asan
 - Unlink filled orders before returning them to the pool.
 - Added invariant validation methods to `PriceLevel` and `Orderbook`.
 - Added AddressSanitizer poisoning to pool memory to catch use-after-free bugs.
+
+
