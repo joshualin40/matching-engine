@@ -8,9 +8,6 @@
 
 
 
-// swtich to debug mode: cmake -DCMAKE_BUILD_TYPE=Release .. (inside build directory)
-// cmake --build build && ./build/build
-
 using namespace me; 
 // Seeded random order flow around a mid price: most orders rest, some cross, 5% are market orders.
 // Same seed gives the same orders every time.
@@ -24,10 +21,10 @@ std::vector<Order> makeOrders(size_t numOrders, uint64_t seed = 42) {
     std::vector<Order> orders;
     orders.reserve(numOrders);
     for (OrderId id = 1; id <= numOrders; ++id) {
-        Side side = percent(rng) < 50 ? Side::Buy : Side::Sell;
-        Price price = side == Side::Buy ? mid - offset(rng) : mid + offset(rng);
-        OrderType type = percent(rng) < 5 ? OrderType::Market : OrderType::Limit;
-        orders.push_back({.id = id, .price = price, .quantity = quantity(rng), .side = side, .type = type});
+        Side side = percent(rng) < 50 ? Side::BUY : Side::SELL;
+        Price price = side == Side::BUY ? mid - offset(rng) : mid + offset(rng);
+        OrderType type = percent(rng) < 5 ? OrderType::MARKET : OrderType::LIMIT;
+        orders.emplace_back(id, price, quantity(rng), side, type);
     }
     return orders;
 }
@@ -39,7 +36,7 @@ size_t runOrderFlow(const std::vector<Order>& orders) {
     Orderbook book;
     size_t trades = 0;
     for (size_t i = 0; i < orders.size(); ++i) {
-        trades += book.addOrder(orders[i]).size();
+        if (auto result = book.addOrder(orders[i])) trades += result->size();
         if (i % 4 == 0 && i >= cancelLag) book.cancelOrder(orders[i - cancelLag].id);
     }
     return trades;

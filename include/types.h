@@ -9,53 +9,52 @@ namespace me
     using OrderId = uint64_t;
     using UserId = uint64_t;
     using Price = int64_t;
-    using Quantity = uint32_t;
+    using Quantity = uint64_t;
 
-    constexpr Quantity ORDER_CAPACITY = 1'000;
+    constexpr Quantity ORDER_CAPACITY = 1'000'000;
 
     enum class Side : std::uint8_t
     {
-        Buy,
-        Sell
+        BUY,
+        SELL,
+        COUNT
     };
 
     enum class OrderType : std::uint8_t
     {
-        Limit,
-        Market
+        LIMIT,
+        MARKET,
+        COUNT
     };
 
     enum class RejectReason
     { // enum for reasons an incoming Order may be rejected
-        PoolFull,
-        ZeroQuantity,
-        DuplicateId
+        POOLFULL,
+        ZEROQUANTITY,
+        DUPLICATEID,
+        NOLIQUIDITY,
+        QUANTITYOVERFLOW,
+        INVALIDORDER,
+        COUNT
     };
 
     struct Order
     {
-        Order(OrderId id_, 
-            Price price_, 
-            Quantity quantity_, 
-            Side side_, 
-            OrderType type_, 
-            Order *next_ = nullptr, 
-            Order *prev_ = nullptr) : 
-            id(id_)
-            , price(price_)
-            , quantity(quantity_)
-            , side(side_)
-            , type(type_)
-            , next(next_)
-            , prev(prev_) {}
-
         OrderId id{};
         Price price{};
         Quantity quantity{};
         Side side{};
         OrderType type{};
-        Order *next{nullptr};
-        Order *prev{nullptr};
+        Order *next = nullptr;
+        Order *prev = nullptr;
+
+        bool validate() const {
+            if (std::to_underlying(side) >= std::to_underlying(Side::COUNT) ||
+                std::to_underlying(type) >= std::to_underlying(OrderType::COUNT))
+                    return false; 
+            
+            return true; 
+        }
     };
 
     struct Trade
@@ -72,10 +71,11 @@ namespace me
         Order *tail{nullptr};
         Quantity totalquantity{};
 
-        void append(Order *order)
+        void append(Order* order)
         {
-            if (std::numeric_limits<uint32_t>::max() - totalquantity < order->quantity)
-                throw std::runtime_error("Not enough space for total quantity");
+            order->next = nullptr; 
+            order->prev = nullptr; // clear previous links
+
             totalquantity += order->quantity;
             if (isEmpty())
             {
@@ -124,7 +124,6 @@ namespace me
                 order->next->prev = order->prev;
         }
 
-        // True if the list is internally consistent. O(n): debug/tests only.
         bool validate() const
         {
             if ((head && !tail) || (!head && tail))

@@ -23,7 +23,7 @@ protected:
     std::deque<Order> storage; // deque: stable addresses as orders are added
 
     Order* make(OrderId id, Quantity qty, Price price = kPrice) {
-        return &storage.emplace_back(id, price, qty, Side::Buy, OrderType::Limit);
+        return &storage.emplace_back(id, price, qty, Side::BUY, OrderType::LIMIT);
     }
 
     Order* add(OrderId id, Quantity qty, Price price = kPrice) {
@@ -276,6 +276,56 @@ TEST_F(PriceLevelTest, AppendAfterRemovingHeadKeepsOrder) {
     level.remove(a);
     add(3, 3);
     expectLevel({2, 3}, 5);
+}
+
+// remove() should leave the removed order unlinked, so it can't still point into the list
+TEST_F(PriceLevelTest, RemoveClearsRemovedOrdersLinks) {
+    add(1, 1);
+    Order* b = add(2, 2);
+    add(3, 3);
+    level.remove(b);
+    EXPECT_EQ(b->next, nullptr);
+    EXPECT_EQ(b->prev, nullptr);
+}
+
+// Re-appending an order that was removed from the middle must not create a cycle
+// through its old next pointer.
+TEST_F(PriceLevelTest, ReappendRemovedMiddleOrder) {
+    add(1, 1);
+    Order* b = add(2, 2);
+    add(3, 3);
+    level.remove(b);
+    level.append(b);
+    expectLevel({1, 3, 2}, 6);
+}
+
+// Re-appending a removed head must not keep its old next pointer
+TEST_F(PriceLevelTest, ReappendRemovedHead) {
+    Order* a = add(1, 1);
+    add(2, 2);
+    level.remove(a);
+    level.append(a);
+    expectLevel({2, 1}, 3);
+}
+
+// append() must not trust links already on the incoming order (e.g. a copied or recycled Order)
+TEST_F(PriceLevelTest, AppendIgnoresStaleLinksOnEmptyLevel) {
+    Order* stray = make(99, 1);
+    Order* o = make(1, 5);
+    o->next = stray;
+    o->prev = stray;
+    level.append(o);
+    expectLevel({1}, 5);
+}
+
+TEST_F(PriceLevelTest, AppendIgnoresStaleLinksOnNonEmptyLevel) {
+    add(1, 1);
+    Order* stray = make(99, 1);
+    Order* o = make(2, 2);
+    o->next = stray;
+    o->prev = stray;
+    level.append(o);
+    expectLevel({1, 2}, 3);
 }
 
 // ---------------------------------------------------------------------------
