@@ -26,9 +26,15 @@ namespace me {
 
                 std::vector<Trade> tradelist; 
                 Price price = order.price;
-                if (order.side == Side::Buy) { 
+                if (order.side == Side::Buy) {
+                    if (bids.contains(order.price) && std::numeric_limits<Quantity>::max() - bids[order.price].totalquantity < order.quantity)
+                        return std::unexpected(RejectReason::QuantityOverflow); 
+                    if (asks.empty() && order.type == OrderType::Market)
+                        return std::unexpected(RejectReason::NoLiquidity);
+
                     tradelist = match(order);
-                    if (pool.isFull() && tradelist.empty()) 
+
+                    if (tradelist.empty() && pool.isFull()) 
                         return std::unexpected(RejectReason::PoolFull);
 
                     if (order.quantity == 0 || order.type == OrderType::Market) // no order to rest
@@ -36,9 +42,16 @@ namespace me {
                     else restOrder(order); 
                 }
                 else {
+                    if (asks.contains(order.price) && std::numeric_limits<Quantity>::max() - asks[order.price].totalquantity < order.quantity)
+                        return std::unexpected(RejectReason::QuantityOverflow); 
+                    if (bids.empty() && order.type == OrderType::Market)
+                        return std::unexpected(RejectReason::NoLiquidity); 
+
                     tradelist = match(order); 
+
                     if (pool.isFull() && tradelist.empty()) 
                         return std::unexpected(RejectReason::PoolFull);
+
                     if (order.quantity == 0 || order.type == OrderType::Market)  // no order to rest
                         return tradelist;
                     else restOrder(order); 
