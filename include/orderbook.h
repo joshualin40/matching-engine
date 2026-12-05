@@ -6,9 +6,8 @@
 #include <optional> 
 #include <vector> 
 #include <algorithm>
-#include <iomanip> 
+#include <print>
 #include <expected> 
-#include <iostream> 
 #include <memory> 
 
 #include "types.h"
@@ -21,9 +20,7 @@ namespace me {
             
             std::expected<std::vector<Trade>, RejectReason> addOrder(Order order) { // TODO: replace the commented out code by calling the helper function 
                 if (order.quantity == 0) 
-                    return std::unexpected(RejectReason::ZeroQuantity); 
-                if (pool.isFull()) 
-                    return std::unexpected(RejectReason::PoolFull); 
+                    return std::unexpected(RejectReason::ZeroQuantity);  
                 if (lookup.contains(order.id)) 
                     return std::unexpected(RejectReason::DuplicateId); 
 
@@ -31,12 +28,19 @@ namespace me {
                 Price price = order.price;
                 if (order.side == Side::Buy) { 
                     tradelist = match(order);
-                    if (order.quantity == 0 || order.type == OrderType::Market) return tradelist; // no order to rest
+                    if (pool.isFull() && tradelist.empty()) 
+                        return std::unexpected(RejectReason::PoolFull);
+
+                    if (order.quantity == 0 || order.type == OrderType::Market) // no order to rest
+                        return tradelist; 
                     else restOrder(order); 
                 }
                 else {
                     tradelist = match(order); 
-                    if (order.quantity == 0 || order.type == OrderType::Market) return tradelist; // no order to rest
+                    if (pool.isFull() && tradelist.empty()) 
+                        return std::unexpected(RejectReason::PoolFull);
+                    if (order.quantity == 0 || order.type == OrderType::Market)  // no order to rest
+                        return tradelist;
                     else restOrder(order); 
                 } 
                 
@@ -75,13 +79,14 @@ namespace me {
             }
 
             void getDepth(size_t depth) const {
-                std::cout << std::setw(10) << "ASKS\n"; 
-                auto stop = std::next(asks.begin(), std::min(depth, asks.size()));
-                for (auto it = std::make_reverse_iterator(stop); it != asks.rend(); ++it)
-                    std::cout << "$" << it->first << ": " << it->second.totalquantity << "\n";
-                std::cout << std::setw(10) << "BIDS\n"; 
-                for (auto it = bids.begin(); it != std::next(bids.begin(), std::min(depth,bids.size())); it++) 
-                    std::cout << "$" << it->first << ": " << it->second.totalquantity << "\n"; 
+                std::println("{:>9}", "ASKS");
+                auto askStop = std::next(asks.begin(), std::min(depth, asks.size()));
+                for (auto it = std::make_reverse_iterator(askStop); it != asks.rend(); ++it)
+                    std::println("${}: {}", it->first, it->second.totalquantity);
+                std::println("{:>9}", "BIDS");
+                auto bidStop = std::next(bids.begin(), std::min(depth, bids.size()));
+                for (auto it = bids.begin(); it != bidStop; ++it)
+                    std::println("${}: {}", it->first, it->second.totalquantity);
             }
 
             bool validate() const {
@@ -91,22 +96,13 @@ namespace me {
             }
 
         private:
-            MemoryPool<Order, ORDER_CAPACITY> pool; 
-
-            std::map<Price, PriceLevel> asks; // sorted list for asks. ascending (best ask is lowest)
-
-            std::map<Price, PriceLevel, std::greater<Price>> bids; // sorted list for bids. descending (best bid is highest) 
-            
-            std::unordered_map<OrderId, Order*> lookup; // O(1) lookup
-
             std::vector<Trade> match(Order& order) { // refactor to only pass in order
                 Price price = order.price; 
                 std::vector<Trade> tradelist; 
                 
                 if (order.side == Side::Buy) {
-                    while (!bids.empty() && (order.type == OrderType::Market || price > asks.begin()->first)) { // the comparator depends on comp 
+                    while (!asks.empty() && (order.type == OrderType::Market || price >= asks.begin()->first)) { // the comparator depends on comp 
                         PriceLevel& pricelevel = asks.begin()->second; // don't use this after if the pricelevel is to be deleted 
-                        
                         Quantity decrement = std::min(order.quantity, pricelevel.head->quantity); 
                         order.quantity -= decrement; 
                         pricelevel.head->quantity -= decrement; 
@@ -125,14 +121,14 @@ namespace me {
                     }
                 }
                 else {
-                while (!bids.empty() && (order.type == OrderType::Market || price < bids.begin()->first)) { // the comparator depends on comp 
+                while (!bids.empty() && (order.type == OrderType::Market || price <= bids.begin()->first)) { // the comparator depends on comp 
                         PriceLevel& pricelevel = bids.begin()->second; // don't use this after if the pricelevel is to be deleted 
                         
                         Quantity decrement = std::min(order.quantity, pricelevel.head->quantity); 
                         order.quantity -= decrement; 
                         pricelevel.head->quantity -= decrement; 
                         pricelevel.totalquantity -= decrement; // decrement totalquantity of pricelevel here
-                       
+
                         tradelist.push_back(Trade(pricelevel.head->id, order.id, pricelevel.head->price, decrement)); 
 
                         if (pricelevel.head->quantity == 0) {
@@ -147,8 +143,7 @@ namespace me {
                 }
                 return tradelist; 
             }
-    
-
+            
             Order* restOrder(Order order) {
                 Order* slot = pool.allocate(); 
                 if (slot == nullptr) return nullptr; // not enough space
@@ -160,5 +155,12 @@ namespace me {
                 lookup[slot->id] = slot; 
                 return slot; 
             }
+            MemoryPool<Order, ORDER_CAPACITY> pool; 
+
+            std::map<Price, PriceLevel> asks; // sorted list for asks. ascending (best ask is lowest)
+
+            std::map<Price, PriceLevel, std::greater<Price>> bids; // sorted list for bids. descending (best bid is highest) 
+            
+            std::unordered_map<OrderId, Order*> lookup; // O(1) lookup
         };
 }
