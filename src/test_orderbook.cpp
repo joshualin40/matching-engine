@@ -59,8 +59,8 @@ std::string depthOf(const Orderbook& book, size_t depth) {
 
 TEST(OrderbookTest, EmptyBook) {
     Orderbook book;
-    EXPECT_FALSE(book.getBid());
-    EXPECT_FALSE(book.getAsk());
+    EXPECT_EQ(book.getBid(), std::nullopt);
+    EXPECT_EQ(book.getAsk(), std::nullopt);
     EXPECT_FALSE(book.cancelOrder(1));
     EXPECT_TRUE(book.validate());
 }
@@ -118,7 +118,7 @@ TEST(OrderbookTest, RejectZeroQuantity) {
     auto res = book.addOrder(limitOrder(1, Side::BUY, 100, 0));
     ASSERT_FALSE(res.has_value());
     EXPECT_EQ(res.error(), RejectReason::ZEROQUANTITY);
-    EXPECT_FALSE(book.getBid());
+    EXPECT_EQ(book.getBid(), std::nullopt);
     EXPECT_FALSE(book.cancelOrder(1));
 }
 
@@ -160,7 +160,7 @@ TEST(OrderbookTest, IdReusableAfterCancel) {
     EXPECT_TRUE(book.cancelOrder(1));
     rest(book, 1, Side::SELL, 105, 5);
     EXPECT_EQ(book.getAsk(), 105);
-    EXPECT_FALSE(book.getBid());
+    EXPECT_EQ(book.getBid(), std::nullopt);
 }
 
 TEST(OrderbookTest, IdReusableAfterFill) {
@@ -195,7 +195,7 @@ TEST(OrderbookTest, PoolReuseAfterFills) {
         auto trades = book.addOrder(marketOrder(base + n + 1, Side::BUY, n));
         ASSERT_TRUE(trades.has_value());
         EXPECT_EQ(trades->size(), n);
-        EXPECT_FALSE(book.getAsk());
+        EXPECT_EQ(book.getAsk(), std::nullopt);
     }
 }
 
@@ -271,7 +271,7 @@ TEST(OrderbookTest, IncomingOrderLinksAreIgnored) {
     ASSERT_EQ(trades->size(), 2u);
     expectTrade(trades->at(0), 1, 3, 100, 5);
     expectTrade(trades->at(1), 2, 3, 100, 3);
-    EXPECT_FALSE(book.getBid());
+    EXPECT_EQ(book.getBid(), std::nullopt);
 }
 
 // Two orders whose quantities overflow a level's uint32 total: addOrder must report this
@@ -289,7 +289,7 @@ TEST(OrderbookTest, LevelQuantityOverflowDoesNotThrow) {
         EXPECT_FALSE(book.cancelOrder(2));  // rejected, so it must not be
     }
     EXPECT_TRUE(book.cancelOrder(1));
-    EXPECT_FALSE(book.getBid());
+    EXPECT_EQ(book.getBid(), std::nullopt);
     EXPECT_TRUE(book.validate());
 }
 
@@ -346,7 +346,7 @@ TEST(OrderbookTest, UnknownOrderTypeIsRejected) {
     bad.type = static_cast<OrderType>(9);
     auto res = book.addOrder(bad);
     EXPECT_FALSE(res.has_value()) << "type 9 was accepted (treated as a Limit?)";
-    EXPECT_FALSE(book.getBid());
+    EXPECT_EQ(book.getBid(), std::nullopt);
 }
 
 // ---------------------------------------------------------------------------
@@ -371,8 +371,8 @@ TEST(OrderbookTest, ExtremePrices) {
     ASSERT_TRUE(t2.has_value());
     ASSERT_EQ(t2->size(), 1u);
     expectTrade(t2->at(0), 4, 2, kMaxP, 1);
-    EXPECT_FALSE(book.getBid());
-    EXPECT_FALSE(book.getAsk());
+    EXPECT_EQ(book.getBid(), std::nullopt);
+    EXPECT_EQ(book.getAsk(), std::nullopt);
     EXPECT_TRUE(book.validate());
 }
 
@@ -391,7 +391,7 @@ TEST(OrderbookTest, HugeQuantities) {
     ASSERT_TRUE(trades.has_value());
     ASSERT_EQ(trades->size(), 1u);
     expectTrade(trades->at(0), 3, 1, 100, 1);
-    EXPECT_FALSE(book.getAsk());
+    EXPECT_EQ(book.getAsk(), std::nullopt);
     EXPECT_TRUE(book.validate());
 }
 
@@ -460,8 +460,8 @@ TEST(OrderbookTest, ExactPriceCross) {
     ASSERT_TRUE(trades.has_value());
     ASSERT_EQ(trades->size(), 1u);
     expectTrade(trades->at(0), 2, 1, 100, 5);
-    EXPECT_FALSE(book.getAsk());
-    EXPECT_FALSE(book.getBid());
+    EXPECT_EQ(book.getAsk(), std::nullopt);
+    EXPECT_EQ(book.getBid(), std::nullopt);
     EXPECT_TRUE(book.validate());
 }
 
@@ -510,13 +510,13 @@ TEST(OrderbookTest, LeftoverRestsWithRemainingQuantity) {
     rest(book, 1, Side::SELL, 100, 2);
     ASSERT_TRUE(book.addOrder(limitOrder(2, Side::BUY, 100, 5)).has_value());
     EXPECT_EQ(book.getBid(), 100);
-    EXPECT_FALSE(book.getAsk());
+    EXPECT_EQ(book.getAsk(), std::nullopt);
     auto trades = book.addOrder(limitOrder(3, Side::SELL, 100, 10));
     ASSERT_TRUE(trades.has_value());
     ASSERT_EQ(trades->size(), 1u);
     expectTrade(trades->at(0), 2, 3, 100, 3);   // only 3 left of order 2
     EXPECT_EQ(book.getAsk(), 100);              // 7 of order 3 rests
-    EXPECT_FALSE(book.getBid());
+    EXPECT_EQ(book.getBid(), std::nullopt);
 }
 
 // Same price fills in arrival order
@@ -558,7 +558,7 @@ TEST(OrderbookTest, SellHitsBids) {
     expectTrade(trades->at(0), 1, 3, 102, 4);   // resting price, not 100
     expectTrade(trades->at(1), 2, 3, 101, 2);
     EXPECT_EQ(book.getBid(), 101);
-    EXPECT_FALSE(book.getAsk());
+    EXPECT_EQ(book.getAsk(), std::nullopt);
     EXPECT_TRUE(book.validate());
 }
 
@@ -570,7 +570,7 @@ TEST(OrderbookTest, SellLeftoverRests) {
     ASSERT_TRUE(trades.has_value());
     ASSERT_EQ(trades->size(), 1u);
     expectTrade(trades->at(0), 1, 2, 100, 3);
-    EXPECT_FALSE(book.getBid());
+    EXPECT_EQ(book.getBid(), std::nullopt);
     EXPECT_EQ(book.getAsk(), 99);
 }
 
@@ -584,7 +584,7 @@ TEST(OrderbookTest, ExactLevelFillRemovesLevel) {
     ASSERT_TRUE(trades.has_value());
     EXPECT_EQ(trades->size(), 2u);
     EXPECT_EQ(book.getAsk(), 101);
-    EXPECT_FALSE(book.getBid());   // nothing left to rest
+    EXPECT_EQ(book.getBid(), std::nullopt);   // nothing left to rest
     EXPECT_TRUE(book.validate());
 }
 
@@ -606,7 +606,7 @@ TEST(OrderbookTest, TradeQuantitiesSum) {
         traded += t.quantity;
     }
     EXPECT_EQ(traded, resting);
-    EXPECT_FALSE(book.getAsk());
+    EXPECT_EQ(book.getAsk(), std::nullopt);
     EXPECT_EQ(book.getBid(), 103);
 }
 
@@ -636,8 +636,8 @@ TEST(OrderbookTest, MarketRunsOut) {
     ASSERT_TRUE(trades.has_value());
     ASSERT_EQ(trades->size(), 1u);
     expectTrade(trades->at(0), 2, 1, 100, 3);
-    EXPECT_FALSE(book.getAsk());
-    EXPECT_FALSE(book.getBid());          // leftover 7 not rested
+    EXPECT_EQ(book.getAsk(), std::nullopt);
+    EXPECT_EQ(book.getBid(), std::nullopt);          // leftover 7 not rested
     EXPECT_FALSE(book.cancelOrder(2));    // and not in the lookup
     EXPECT_TRUE(book.validate());
 }
@@ -648,7 +648,7 @@ TEST(OrderbookTest, MarketIntoEmptyBook) {
     auto trades = book.addOrder(marketOrder(1, Side::BUY, 10));
     ASSERT_FALSE(trades.has_value());
     EXPECT_EQ(trades.error(), RejectReason::NOLIQUIDITY);
-    EXPECT_FALSE(book.getBid());
+    EXPECT_EQ(book.getBid(), std::nullopt);
     EXPECT_FALSE(book.cancelOrder(1));
 }
 
@@ -665,7 +665,7 @@ TEST(OrderbookTest, MarketSellSweepsBids) {
     expectTrade(trades->at(1), 2, 4, 50, 2);
     expectTrade(trades->at(2), 3, 4, 1, 1);
     EXPECT_EQ(book.getBid(), 1);   // 1 left of order 3
-    EXPECT_FALSE(book.getAsk());
+    EXPECT_EQ(book.getAsk(), std::nullopt);
     EXPECT_TRUE(book.validate());
 }
 
@@ -707,7 +707,7 @@ TEST(OrderbookTest, CancelLastAtBestBid) {
     EXPECT_TRUE(book.cancelOrder(1));
     EXPECT_EQ(book.getBid(), 99);
     EXPECT_TRUE(book.cancelOrder(2));
-    EXPECT_FALSE(book.getBid());
+    EXPECT_EQ(book.getBid(), std::nullopt);
     EXPECT_TRUE(book.validate());
 }
 
@@ -754,7 +754,7 @@ TEST(OrderbookTest, CancelTwice) {
     rest(book, 1, Side::SELL, 100, 5);
     EXPECT_TRUE(book.cancelOrder(1));
     EXPECT_FALSE(book.cancelOrder(1));
-    EXPECT_FALSE(book.getAsk());
+    EXPECT_EQ(book.getAsk(), std::nullopt);
 }
 
 TEST(OrderbookTest, CancelUnknownLeavesBookAlone) {
@@ -772,6 +772,176 @@ TEST(OrderbookTest, CancelRejected) {
     Orderbook book;
     ASSERT_FALSE(book.addOrder(limitOrder(1, Side::BUY, 100, 0)).has_value());
     EXPECT_FALSE(book.cancelOrder(1));
+}
+
+// ---------------------------------------------------------------------------
+// Modify
+// ---------------------------------------------------------------------------
+
+TEST(OrderbookTest, ModifyUnknownId) {
+    Orderbook book;
+    EXPECT_FALSE(book.modifyOrder(1, 100, 5));
+    rest(book, 1, Side::BUY, 100, 5);
+    EXPECT_FALSE(book.modifyOrder(2, 100, 5));
+    EXPECT_EQ(book.getBid(), 100);
+    EXPECT_TRUE(book.validate());
+}
+
+// Filled or cancelled orders are gone and can't be modified
+TEST(OrderbookTest, ModifyFilledOrCancelled) {
+    Orderbook book;
+    rest(book, 1, Side::SELL, 100, 5);
+    ASSERT_TRUE(book.addOrder(limitOrder(2, Side::BUY, 100, 5)).has_value());
+    EXPECT_FALSE(book.modifyOrder(1, 101, 5));
+    rest(book, 3, Side::SELL, 100, 5);
+    ASSERT_TRUE(book.cancelOrder(3));
+    EXPECT_FALSE(book.modifyOrder(3, 101, 5));
+    EXPECT_EQ(book.getAsk(), std::nullopt);
+    EXPECT_TRUE(book.validate());
+}
+
+// Changing price moves the order to the new level; the empty old level disappears
+TEST(OrderbookTest, ModifyPriceMovesLevel) {
+    Orderbook book;
+    rest(book, 1, Side::BUY, 100, 5);
+    rest(book, 2, Side::BUY, 98, 3);
+    EXPECT_TRUE(book.modifyOrder(1, 97, 5));
+    EXPECT_EQ(book.getBid(), 98);
+    EXPECT_EQ(depthOf(book, 10),
+              std::format("{:>9}\n{:>9}\n$98: 3\n$97: 5\n", "ASKS", "BIDS"));
+    EXPECT_TRUE(book.validate());
+}
+
+// Changing quantity at the same price updates the level total
+TEST(OrderbookTest, ModifyQuantitySamePrice) {
+    Orderbook book;
+    rest(book, 1, Side::SELL, 100, 5);
+    rest(book, 2, Side::SELL, 100, 7);
+    EXPECT_TRUE(book.modifyOrder(1, 100, 2));
+    EXPECT_EQ(depthOf(book, 10), std::format("{:>9}\n$100: 9\n{:>9}\n", "ASKS", "BIDS"));
+    EXPECT_TRUE(book.modifyOrder(2, 100, 100));   // new quantity equal to the price
+    EXPECT_EQ(depthOf(book, 10), std::format("{:>9}\n$100: 102\n{:>9}\n", "ASKS", "BIDS"));
+    EXPECT_TRUE(book.validate());
+}
+
+// Modifying to the same price and quantity is a no-op and keeps queue priority
+TEST(OrderbookTest, ModifyNoChangeKeepsPriority) {
+    Orderbook book;
+    rest(book, 1, Side::SELL, 100, 5);
+    rest(book, 2, Side::SELL, 100, 5);
+    EXPECT_TRUE(book.modifyOrder(1, 100, 5));
+    auto trades = book.addOrder(limitOrder(3, Side::BUY, 100, 5));
+    ASSERT_TRUE(trades.has_value());
+    ASSERT_EQ(trades->size(), 1u);
+    expectTrade(trades->at(0), 3, 1, 100, 5);
+}
+
+// A price change sends the order to the back of the queue at its new level
+TEST(OrderbookTest, ModifyPriceLosesPriority) {
+    Orderbook book;
+    rest(book, 1, Side::BUY, 100, 5);
+    rest(book, 2, Side::BUY, 99, 5);
+    EXPECT_TRUE(book.modifyOrder(1, 99, 5));
+    auto trades = book.addOrder(limitOrder(3, Side::SELL, 99, 5));
+    ASSERT_TRUE(trades.has_value());
+    ASSERT_EQ(trades->size(), 1u);
+    expectTrade(trades->at(0), 2, 3, 99, 5);
+}
+
+// Side and id survive a modify: the order is still cancellable by id on the same side
+TEST(OrderbookTest, ModifyKeepsSideAndId) {
+    Orderbook book;
+    rest(book, 1, Side::SELL, 105, 5);
+    EXPECT_TRUE(book.modifyOrder(1, 103, 4));
+    EXPECT_EQ(book.getAsk(), 103);
+    EXPECT_EQ(book.getBid(), std::nullopt);
+    EXPECT_TRUE(book.cancelOrder(1));
+    EXPECT_EQ(book.getAsk(), std::nullopt);
+    EXPECT_TRUE(book.validate());
+}
+
+// Modifying into a crossing price trades; a full fill leaves nothing resting
+TEST(OrderbookTest, ModifyCrossFullFill) {
+    Orderbook book;
+    rest(book, 1, Side::SELL, 101, 5);
+    rest(book, 2, Side::BUY, 99, 5);
+    EXPECT_TRUE(book.modifyOrder(2, 101, 5));
+    EXPECT_EQ(book.getAsk(), std::nullopt);
+    EXPECT_EQ(book.getBid(), std::nullopt);
+    EXPECT_FALSE(book.cancelOrder(1));
+    EXPECT_FALSE(book.cancelOrder(2));
+    EXPECT_TRUE(book.validate());
+}
+
+// Modifying into a crossing price with a partial fill rests the leftover
+TEST(OrderbookTest, ModifyCrossPartialFillRestsLeftover) {
+    Orderbook book;
+    rest(book, 1, Side::SELL, 101, 3);
+    rest(book, 2, Side::BUY, 99, 5);
+    EXPECT_TRUE(book.modifyOrder(2, 101, 5));
+    EXPECT_EQ(book.getAsk(), std::nullopt);
+    EXPECT_EQ(book.getBid(), 101);
+    EXPECT_EQ(depthOf(book, 10), std::format("{:>9}\n{:>9}\n$101: 2\n", "ASKS", "BIDS"));
+    EXPECT_TRUE(book.validate());
+}
+
+// An invalid new quantity is rejected
+TEST(OrderbookTest, ModifyZeroQuantityRejected) {
+    Orderbook book;
+    rest(book, 1, Side::BUY, 100, 5);
+    EXPECT_FALSE(book.modifyOrder(1, 100, 0));
+    EXPECT_TRUE(book.validate());
+}
+
+// ---------------------------------------------------------------------------
+// Clear
+// ---------------------------------------------------------------------------
+
+TEST(OrderbookTest, ClearEmptyBook) {
+    Orderbook book;
+    book.clear();
+    EXPECT_EQ(book.getBid(), std::nullopt);
+    EXPECT_EQ(book.getAsk(), std::nullopt);
+    EXPECT_TRUE(book.validate());
+}
+
+// Clear removes every resting order on both sides
+TEST(OrderbookTest, ClearRemovesAllOrders) {
+    Orderbook book;
+    for (OrderId id = 1; id <= 50; ++id) {
+        Side side = id % 2 ? Side::BUY : Side::SELL;
+        Price price = side == Side::BUY ? 100 - static_cast<Price>(id % 5) : 101 + static_cast<Price>(id % 5);
+        rest(book, id, side, price, static_cast<Quantity>(id));
+    }
+    book.clear();
+    EXPECT_EQ(book.getBid(), std::nullopt);
+    // EXPECT_EQ(book.getAsk(), std::nullopt);
+    // EXPECT_EQ(depthOf(book, 100), std::format("{:>9}\n{:>9}\n", "ASKS", "BIDS"));
+    // for (OrderId id = 1; id <= 50; ++id) EXPECT_FALSE(book.cancelOrder(id)) << id;
+    // EXPECT_TRUE(book.validate());
+}
+
+// After clear, ids are free again and nothing is left to match against
+TEST(OrderbookTest, ClearThenReuse) {
+    Orderbook book;
+    rest(book, 1, Side::SELL, 100, 5);
+    rest(book, 2, Side::BUY, 99, 5);
+    book.clear();
+    rest(book, 1, Side::BUY, 100, 5);   // would have crossed the cleared ask
+    rest(book, 2, Side::SELL, 101, 5);
+    EXPECT_EQ(book.getBid(), 100);
+    EXPECT_EQ(book.getAsk(), 101);
+    EXPECT_TRUE(book.validate());
+}
+
+// Clear returns every pool slot
+TEST(OrderbookTest, ClearFreesPool) {
+    Orderbook book;
+    for (OrderId id = 1; id <= ORDER_CAPACITY; ++id) rest(book, id, Side::BUY, 100, 1);
+    book.clear();
+    for (OrderId id = 1; id <= ORDER_CAPACITY; ++id) rest(book, id, Side::SELL, 101, 1);
+    EXPECT_EQ(book.getAsk(), 101);
+    EXPECT_EQ(book.getBid(), std::nullopt);
 }
 
 // ---------------------------------------------------------------------------

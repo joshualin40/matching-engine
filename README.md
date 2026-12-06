@@ -15,6 +15,7 @@ A limit order book and matching engine written in C++23.
 ## To-do
 - Add compatibility with Databento MBO L3 Data, and benchmark with a stream of data instead of randomly generated orders
   - Includes adding methods for Modify (M), and Clear (R). Databento's normalized MBO schema has 4 actions (Add, Modify, Cancel, Clear) 
+- Optimize Clear and Modify methods
 - Refactor Orderbook to avoid duplicate code, using techniques such as if constexpr compile time evaluation
 - Refactor Orderbook and tests so that addOrder returns a callback instead of a std::vector<Trades> to avoid heap allocation in the hot-path
 - Other various optimizations, including 
