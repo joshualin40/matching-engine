@@ -73,6 +73,8 @@ namespace me
 
         void append(Order* order)
         {
+            if (std::numeric_limits<Quantity>::max() - totalquantity < order->quantity)
+                throw std::runtime_error("Incoming Order too large"); 
             order->next = nullptr; 
             order->prev = nullptr; // clear previous links
 
