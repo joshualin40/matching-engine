@@ -93,7 +93,7 @@ namespace me
             if (!order)
                 return;
             totalquantity -= order->quantity;
-
+            
             if (order == head && order == tail) // Only one order in the list
             {
                 head = nullptr;
@@ -122,6 +122,10 @@ namespace me
                 order->prev->next = order->next;
             if (order->next)
                 order->next->prev = order->prev;
+            
+            // remove order links
+            order->prev = nullptr; 
+            order->next = nullptr; 
         }
 
         bool validate() const
