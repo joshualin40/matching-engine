@@ -73,6 +73,8 @@ namespace me
 
         void append(Order* order)
         {
+            if (std::numeric_limits<Quantity>::max() - totalquantity < order->quantity)
+                throw std::runtime_error("Incoming Order too large"); 
             order->next = nullptr; 
             order->prev = nullptr; // clear previous links
 
@@ -93,7 +95,7 @@ namespace me
             if (!order)
                 return;
             totalquantity -= order->quantity;
-
+            
             if (order == head && order == tail) // Only one order in the list
             {
                 head = nullptr;
@@ -122,6 +124,10 @@ namespace me
                 order->prev->next = order->next;
             if (order->next)
                 order->next->prev = order->prev;
+            
+            // remove order links
+            order->prev = nullptr; 
+            order->next = nullptr; 
         }
 
         bool validate() const
@@ -163,4 +169,20 @@ namespace me
 
         bool isEmpty() const { return head == nullptr; }
     };
+
+    struct SideCompare {
+        Side side; 
+        bool operator()(Price a, Price b) const {
+            if (side == Side::BUY)
+                return a > b; 
+            else 
+                return a < b; 
+        }
+    }; 
+
+    struct BookSide {
+        BookSide(Side side_) : side(side_), levels(SideCompare{side_}) {}
+        Side side; 
+        std::map<Price, PriceLevel, SideCompare> levels; 
+    }; 
 };

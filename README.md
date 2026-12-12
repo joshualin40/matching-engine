@@ -13,8 +13,7 @@ A limit order book and matching engine written in C++23.
 - Unit tests with GoogleTest and a benchmark with Google Benchmark
 
 ## To-do
-- Add compatibility with Databento MBO L3 Data, and benchmark with a stream of data instead of randomly generated orders
-  - Includes adding methods for Modify (M), and Clear (R). Databento's normalized MBO schema has 4 actions (Add, Modify, Cancel, Clear) 
+- Optimize Clear and Modify methods
 - Refactor Orderbook to avoid duplicate code, using techniques such as if constexpr compile time evaluation
 - Refactor Orderbook and tests so that addOrder returns a callback instead of a std::vector<Trades> to avoid heap allocation in the hot-path
 - Other various optimizations, including 
@@ -116,6 +115,18 @@ To build with AddressSanitizer so the pool poisoning is enforced:
 cmake -S . -B build-asan -DCMAKE_CXX_FLAGS="-fsanitize=address -fno-omit-frame-pointer"
 cmake --build build-asan
 ctest --test-dir build-asan
+```
+
+### Benchmark
+
+`src/benchmark.cpp` replays a fixed stream of 1,000,000 events (60% adds, 25% cancels, 15% modifies) into a fresh `Orderbook`. The stream comes from a seeded SplitMix64 generator and plain integer arithmetic, not `<random>` distributions, whose output varies between standard libraries. Every compiler and platform therefore produces the same orders. The benchmark label prints a fingerprint of the stream: it must read `fp=9d9f8d770b3711c7`, or you are not benchmarking the same flow.
+
+Build in Release, or the numbers are unoptimized:
+
+```bash
+cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release --target bench
+./build-release/bench
 ```
 
 
