@@ -18,16 +18,18 @@ namespace me {
         public:
             Orderbook() = default;
             
-            std::expected<std::vector<Trade>, RejectReason> addOrder(Order order) { // TODO: replace the commented out code by calling the helper function 
+            std::expected<std::vector<Trade>, RejectReason> addOrder(Order order) { 
                 if (order.quantity == 0) 
                     return std::unexpected(RejectReason::ZEROQUANTITY);  
-                if (!order.validate())\
+                if (!order.validate())
                     return std::unexpected(RejectReason::INVALIDORDER); 
                 if (lookup.contains(order.id)) 
                     return std::unexpected(RejectReason::DUPLICATEID); 
 
                 std::vector<Trade> tradelist; 
-                Price price = order.price;
+                Price price = order.price; 
+
+                // TODO: replace duplicated code with templates 
                 if (order.side == Side::BUY) {
                     if (bids.contains(order.price) && std::numeric_limits<Quantity>::max() - bids[order.price].totalquantity < order.quantity)
                         return std::unexpected(RejectReason::QUANTITYOVERFLOW); 
@@ -62,17 +64,19 @@ namespace me {
                 return tradelist; 
             }
 
-            bool cancelOrder(const OrderId orderid) { // TODO: replace the logic with helper function
+            bool cancelOrder(const OrderId orderid) { 
                 auto it = lookup.find(orderid); 
                 if (it != lookup.end()) {
                     Order* orderptr = it->second; 
                     if (orderptr->side == Side::BUY) {
                         bids[orderptr->price].remove(orderptr);
-                        if (bids[orderptr->price].isEmpty()) bids.erase(orderptr->price); 
+                        if (bids[orderptr->price].isEmpty()) 
+                            bids.erase(orderptr->price); 
                     }
                     else { 
                         asks[orderptr->price].remove(orderptr);
-                        if (asks[orderptr->price].isEmpty()) asks.erase(orderptr->price); 
+                        if (asks[orderptr->price].isEmpty()) 
+                            asks.erase(orderptr->price); 
                     }
                     lookup.erase(orderid); 
                     pool.deallocate(orderptr); 
@@ -82,15 +86,42 @@ namespace me {
                 return false; 
             }
             
+            bool modifyOrder(const OrderId orderid, Price newprice, Quantity newquantity) { // change order's price and/or size    
+                auto it = lookup.find(orderid); 
+                if (it == lookup.end())
+                    return false;
+                if (newprice == it->second->price && newquantity == it->second->quantity)
+                    return true; 
+
+                Side orderside = it->second->side;
+                OrderType ordertype = it->second->type;  
+
+                cancelOrder(orderid);
+                auto trades = addOrder(Order{orderid, newprice, newquantity, orderside, ordertype});
+                if (!trades.has_value())
+                    return false; 
+
+                return true; 
+            }
+
+            void clear() {
+                for (auto it = lookup.begin(); it != lookup.end(); ) {
+                    OrderId id = (it++)->first;
+                    cancelOrder(id);
+                }
+            }
+
             std::optional<Price> getBid() const {
-                if (!bids.empty()) return bids.begin()->first; // use  iterator to get last pricelevel
+                if (bids.empty()) 
+                    return std::nullopt; 
                 
-                return std::nullopt; 
+                return bids.begin()->first;
             }
             std::optional<Price> getAsk() const {
-                if (!asks.empty()) return asks.begin()->first; 
+                if (asks.empty()) 
+                    return std::nullopt; 
                 
-                return std::nullopt; 
+                return asks.begin()->first; 
             }
 
             void getDepth(size_t depth) const {

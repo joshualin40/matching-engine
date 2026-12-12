@@ -32,9 +32,9 @@ namespace me {
             }
             
             MemoryPool(const MemoryPool& copy) = delete; 
-            MemoryPool operator=(const MemoryPool& other) = delete;
+            MemoryPool& operator=(const MemoryPool& other) = delete;
             MemoryPool(MemoryPool&& other) = delete; 
-            MemoryPool &operator=(MemoryPool&& other) = delete; 
+            MemoryPool& operator=(MemoryPool&& other) = delete; 
             
 
             T* allocate() noexcept { 
@@ -56,14 +56,13 @@ namespace me {
                 freehead = node; 
                 allocated_count--; 
                 ASAN_POISON_MEMORY_REGION(reinterpret_cast<std::byte*>(object) + sizeof(FreeNode),
-                              sizeof(T) - sizeof(FreeNode));
+                            sizeof(T) - sizeof(FreeNode));
             }   
-
+            
             bool isFull() const {
                 return (freehead == nullptr); 
             }
-
-        
+            
         private: 
             std::unique_ptr<Slot[]> slots; 
 
