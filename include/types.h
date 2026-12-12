@@ -169,4 +169,20 @@ namespace me
 
         bool isEmpty() const { return head == nullptr; }
     };
+
+    struct SideCompare {
+        Side side; 
+        bool operator()(Price a, Price b) const {
+            if (side == Side::BUY)
+                return a > b; 
+            else 
+                return a < b; 
+        }
+    }; 
+
+    struct BookSide {
+        BookSide(Side side_) : side(side_), levels(SideCompare{side_}) {}
+        Side side; 
+        std::map<Price, PriceLevel, SideCompare> levels; 
+    }; 
 };
