@@ -13,7 +13,7 @@ namespace {
 constexpr uint64_t kSeed = 42;
 constexpr size_t kNumEvents = 1'000'000;
 
-// SplitMix64 (Steele, Lea, Flood 2014): tiny, fast, fully specified.
+// SplitMix64 pseudo-random number generator
 class SplitMix64 {
 public:
     explicit SplitMix64(uint64_t seed) : state(seed) {}
@@ -25,11 +25,8 @@ public:
         return z ^ (z >> 31);
     }
 
-    // Value in [0, n). Modulo bias is under 1e-12 for these small ranges and,
-    // more importantly, is the same on every platform.
     uint64_t below(uint64_t n) { return next() % n; }
-
-    // Value in [lo, hi].
+    
     int64_t between(int64_t lo, int64_t hi) {
         return lo + static_cast<int64_t>(below(static_cast<uint64_t>(hi - lo + 1)));
     }

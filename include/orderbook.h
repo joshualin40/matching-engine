@@ -17,6 +17,7 @@ namespace me {
     class Orderbook {
         public:
             Orderbook() = default;
+
             
             std::expected<std::vector<Trade>, RejectReason> addOrder(Order order) { 
                 if (order.quantity == 0) 
@@ -27,40 +28,25 @@ namespace me {
                     return std::unexpected(RejectReason::DUPLICATEID); 
 
                 std::vector<Trade> tradelist; 
-                Price price = order.price; 
-
-                // TODO: replace duplicated code with templates 
-                if (order.side == Side::BUY) {
-                    if (bids.contains(order.price) && std::numeric_limits<Quantity>::max() - bids[order.price].totalquantity < order.quantity)
-                        return std::unexpected(RejectReason::QUANTITYOVERFLOW); 
-                    if (asks.empty() && order.type == OrderType::MARKET)
-                        return std::unexpected(RejectReason::NOLIQUIDITY);
-
-                    tradelist = match(order);
-
-                    if (tradelist.empty() && pool.isFull()) 
-                        return std::unexpected(RejectReason::POOLFULL);
-
-                    if (order.quantity == 0 || order.type == OrderType::MARKET) // no order to rest
-                        return tradelist; 
-                    else restOrder(order); 
-                }
-                else {
-                    if (asks.contains(order.price) && std::numeric_limits<Quantity>::max() - asks[order.price].totalquantity < order.quantity)
-                        return std::unexpected(RejectReason::QUANTITYOVERFLOW); 
-                    if (bids.empty() && order.type == OrderType::MARKET)
-                        return std::unexpected(RejectReason::NOLIQUIDITY); 
-
-                    tradelist = match(order); 
-
-                    if (pool.isFull() && tradelist.empty()) 
-                        return std::unexpected(RejectReason::POOLFULL);
-
-                    if (order.quantity == 0 || order.type == OrderType::MARKET)  // no order to rest
-                        return tradelist;
-                    else restOrder(order); 
-                } 
                 
+                BookSide& sameSide = order.side == Side::BUY ? bids : asks; 
+                BookSide& oppositeSide = order.side == Side::BUY ? asks : bids; 
+            
+                if (sameSide.levels.contains(order.price) && 
+                    std::numeric_limits<Quantity>::max() - sameSide.levels[order.price].totalquantity < order.quantity)
+                        return std::unexpected(RejectReason::QUANTITYOVERFLOW); 
+                if (oppositeSide.levels.empty() && order.type == OrderType::MARKET)
+                    return std::unexpected(RejectReason::NOLIQUIDITY);
+
+                tradelist = match(order);
+
+                if (tradelist.empty() && pool.isFull()) 
+                    return std::unexpected(RejectReason::POOLFULL);
+
+                if (order.quantity == 0 || order.type == OrderType::MARKET) // no order to rest
+                    return tradelist; 
+                else restOrder(order); 
+            
                 return tradelist; 
             }
 
@@ -69,14 +55,14 @@ namespace me {
                 if (it != lookup.end()) {
                     Order* orderptr = it->second; 
                     if (orderptr->side == Side::BUY) {
-                        bids[orderptr->price].remove(orderptr);
-                        if (bids[orderptr->price].isEmpty()) 
-                            bids.erase(orderptr->price); 
+                        bids.levels[orderptr->price].remove(orderptr);
+                        if (bids.levels[orderptr->price].isEmpty()) 
+                            bids.levels.erase(orderptr->price); 
                     }
                     else { 
-                        asks[orderptr->price].remove(orderptr);
-                        if (asks[orderptr->price].isEmpty()) 
-                            asks.erase(orderptr->price); 
+                        asks.levels[orderptr->price].remove(orderptr);
+                        if (asks.levels[orderptr->price].isEmpty()) 
+                            asks.levels.erase(orderptr->price); 
                     }
                     lookup.erase(orderid); 
                     pool.deallocate(orderptr); 
@@ -112,32 +98,32 @@ namespace me {
             }
 
             std::optional<Price> getBid() const {
-                if (bids.empty()) 
+                if (bids.levels.empty()) 
                     return std::nullopt; 
                 
-                return bids.begin()->first;
+                return bids.levels.begin()->first;
             }
             std::optional<Price> getAsk() const {
-                if (asks.empty()) 
+                if (asks.levels.empty()) 
                     return std::nullopt; 
                 
-                return asks.begin()->first; 
+                return asks.levels.begin()->first; 
             }
 
             void getDepth(size_t depth) const {
                 std::println("{:>9}", "ASKS");
-                auto askStop = std::next(asks.begin(), std::min(depth, asks.size()));
-                for (auto it = std::make_reverse_iterator(askStop); it != asks.rend(); ++it)
+                auto askStop = std::next(asks.levels.begin(), std::min(depth, asks.levels.size()));
+                for (auto it = std::make_reverse_iterator(askStop); it != asks.levels.rend(); ++it)
                     std::println("${}: {}", it->first, it->second.totalquantity);
                 std::println("{:>9}", "BIDS");
-                auto bidStop = std::next(bids.begin(), std::min(depth, bids.size()));
-                for (auto it = bids.begin(); it != bidStop; ++it)
+                auto bidStop = std::next(bids.levels.begin(), std::min(depth, bids.levels.size()));
+                for (auto it = bids.levels.begin(); it != bidStop; ++it)
                     std::println("${}: {}", it->first, it->second.totalquantity);
             }
 
             bool validate() const {
-                for (auto it = asks.begin(); it != asks.end(); ++it) if (!(it->second.validate())) return false; 
-                for (auto it = bids.begin(); it != bids.end(); ++it) if (!(it->second.validate())) return false; 
+                for (auto it = asks.levels.begin(); it != asks.levels.end(); ++it) if (!(it->second.validate())) return false; 
+                for (auto it = bids.levels.begin(); it != bids.levels.end(); ++it) if (!(it->second.validate())) return false; 
                 return true; 
             }
 
@@ -146,46 +132,36 @@ namespace me {
                 Price price = order.price; 
                 std::vector<Trade> tradelist; 
                 
-                if (order.side == Side::BUY) {
-                    while (!asks.empty() && (order.type == OrderType::MARKET || price >= asks.begin()->first)) { 
-                        PriceLevel& pricelevel = asks.begin()->second; 
-                        Quantity decrement = std::min(order.quantity, pricelevel.head->quantity); 
-                        order.quantity -= decrement; 
-                        pricelevel.head->quantity -= decrement; 
-                        pricelevel.totalquantity -= decrement; // decrement totalquantity of pricelevel here
-                        
-                        tradelist.push_back(Trade(order.id, pricelevel.head->id, pricelevel.head->price, decrement)); 
-                        
-                        if (pricelevel.head->quantity == 0) {
-                            lookup.erase(pricelevel.head->id); 
-                            Order* filled = pricelevel.head;
-                            pricelevel.remove(filled);
-                            pool.deallocate(filled);
-                        }
-                        if (pricelevel.isEmpty()) asks.erase(asks.begin()); 
-                        if (order.quantity == 0) return tradelist; 
+                bool isBuy = order.side == Side::BUY; 
+                BookSide& oppositeSide = isBuy ? asks : bids; 
+                auto canMatch = [&](Price bookPrice) {
+                    if (order.type == OrderType::MARKET) return true;
+                    return (isBuy) ? (price >= bookPrice) : (price <= bookPrice);
+                };
+                
+                while (!oppositeSide.levels.empty() && canMatch(oppositeSide.levels.begin()->first)) { 
+                    PriceLevel& pricelevel = oppositeSide.levels.begin()->second; 
+                    Quantity decrement = std::min(order.quantity, pricelevel.head->quantity); 
+                    order.quantity -= decrement; 
+                    pricelevel.head->quantity -= decrement; 
+                    pricelevel.totalquantity -= decrement; // decrement totalquantity of pricelevel here
+                    
+                
+                    tradelist.emplace_back(
+                        isBuy ? order.id : pricelevel.head->id,
+                        isBuy ? pricelevel.head->id : order.id,
+                        pricelevel.head->price,
+                        decrement
+                    );
+                    
+                    if (pricelevel.head->quantity == 0) {
+                        lookup.erase(pricelevel.head->id); 
+                        Order* filled = pricelevel.head;
+                        pricelevel.remove(filled);
+                        pool.deallocate(filled);
                     }
-                }
-                else {
-                while (!bids.empty() && (order.type == OrderType::MARKET || price <= bids.begin()->first)) { // the comparator depends on comp 
-                        PriceLevel& pricelevel = bids.begin()->second; // don't use this after if the pricelevel is to be deleted 
-                        
-                        Quantity decrement = std::min(order.quantity, pricelevel.head->quantity); 
-                        order.quantity -= decrement; 
-                        pricelevel.head->quantity -= decrement; 
-                        pricelevel.totalquantity -= decrement; // decrement totalquantity of pricelevel here
-
-                        tradelist.push_back(Trade(pricelevel.head->id, order.id, pricelevel.head->price, decrement)); 
-
-                        if (pricelevel.head->quantity == 0) {
-                            lookup.erase(pricelevel.head->id); 
-                            Order* filled = pricelevel.head;
-                            pricelevel.remove(filled);
-                            pool.deallocate(filled);
-                        }
-                        if (pricelevel.isEmpty()) bids.erase(bids.begin()); 
-                        if (order.quantity == 0) return tradelist; 
-                    }
+                    if (pricelevel.isEmpty()) oppositeSide.levels.erase(oppositeSide.levels.begin()); 
+                    if (order.quantity == 0) return tradelist; 
                 }
                 return tradelist; 
             }
@@ -195,16 +171,16 @@ namespace me {
                 if (slot == nullptr) return nullptr; // not enough space
 
                 std::construct_at(slot, order); 
-                if (slot->side == Side::BUY) bids[slot->price].append(slot);
-                else                         asks[slot->price].append(slot);
+                if (slot->side == Side::BUY) bids.levels[slot->price].append(slot);
+                else                         asks.levels[slot->price].append(slot);
 
                 lookup[slot->id] = slot; 
                 return slot; 
             }
             MemoryPool<Order, ORDER_CAPACITY> pool; 
 
-            std::map<Price, PriceLevel> asks; 
-            std::map<Price, PriceLevel, std::greater<Price>> bids; 
+            BookSide asks{Side::SELL};
+            BookSide bids{Side::BUY}; 
             
             std::unordered_map<OrderId, Order*> lookup; // O(1) lookup
         };
