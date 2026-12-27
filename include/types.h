@@ -36,6 +36,7 @@ namespace me
         NOLIQUIDITY,
         QUANTITYOVERFLOW,
         INVALIDORDER,
+        ORDERNOTFOUND,
         COUNT
     };
 
