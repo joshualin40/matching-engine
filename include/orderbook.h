@@ -16,8 +16,9 @@
 namespace me {
     class Orderbook {
         public:
-            Orderbook() = default;
-
+            Orderbook() {
+                lookup.reserve(ORDER_CAPACITY); 
+            }
             
             std::expected<std::vector<Trade>, RejectReason> addOrder(Order order) { 
                 if (order.quantity == 0) 
