@@ -20,7 +20,7 @@ namespace me {
             Orderbook() {
                 lookup.reserve(ORDER_CAPACITY); 
             }
-            
+
             std::expected<void, RejectReason> addOrder(Order order, std::vector<Trade>& trades) {
                 if (order.quantity == 0) 
                     return std::unexpected(RejectReason::ZEROQUANTITY);  
@@ -28,7 +28,7 @@ namespace me {
                     return std::unexpected(RejectReason::INVALIDORDER); 
                 if (lookup.contains(order.id)) 
                     return std::unexpected(RejectReason::DUPLICATEID); 
-
+                
                 BookSide& sameSide = order.side == Side::BUY ? bids : asks; 
                 BookSide& oppositeSide = order.side == Side::BUY ? asks : bids; 
             
@@ -46,7 +46,7 @@ namespace me {
                 if (order.quantity == 0 || order.type == OrderType::MARKET) // no order to rest
                     return {}; 
                 else restOrder(order); 
-            
+
                 return {}; 
             }
 
@@ -57,7 +57,7 @@ namespace me {
 
                 return trades; 
             }
-
+            
             bool cancelOrder(const OrderId orderid) { 
                 auto it = lookup.find(orderid); 
                 if (it != lookup.end()) {
