@@ -1086,3 +1086,11 @@ void runAgainstReference(uint64_t seed, int steps) {
 TEST(OrderbookTest, RandomFlowMatchesReferenceBook) {
     for (uint64_t seed : {1, 2, 3, 42, 1234}) runAgainstReference(seed, 5'000);
 }
+
+TEST(OrderbookTest, RejectModifyWhenInvalid) {
+    Orderbook book; 
+
+    book.addOrder(Order{1, 40, 40, Side::BUY, OrderType::LIMIT}); 
+    ASSERT_FALSE(book.modifyOrder(1, 100, 0)); 
+    ASSERT_EQ(book.getBid(), 40); // attempted cancel on Order stays in book if modify is rejected 
+}
