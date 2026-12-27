@@ -32,7 +32,7 @@ namespace me {
                 BookSide& sameSide = order.side == Side::BUY ? bids : asks; 
                 BookSide& oppositeSide = order.side == Side::BUY ? asks : bids; 
             
-                if (sameSide.levels.contains(order.price) && 
+                if (order.type == OrderType::LIMIT && sameSide.levels.contains(order.price) && 
                     std::numeric_limits<Quantity>::max() - sameSide.levels[order.price].totalquantity < order.quantity)
                         return std::unexpected(RejectReason::QUANTITYOVERFLOW); 
                 if (oppositeSide.levels.empty() && order.type == OrderType::MARKET)
