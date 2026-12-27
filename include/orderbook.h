@@ -90,10 +90,15 @@ namespace me {
                 Side orderside = it->second->side;
                 OrderType ordertype = it->second->type;  
 
+                Order oldOrder = *lookup[orderid];
                 cancelOrder(orderid);
-                auto trades = addOrder(Order{orderid, newprice, newquantity, orderside, ordertype});
-                if (!trades.has_value())
+                
+                Order modifiedOrder = Order{orderid, newprice, newquantity, orderside, ordertype}; 
+                if (modifiedOrder.quantity == 0 || !modifiedOrder.validate()) {
+                    addOrder(oldOrder);
                     return false; 
+                }
+                addOrder(modifiedOrder);
 
                 return true; 
             }
