@@ -80,27 +80,38 @@ namespace me {
                 return false; 
             }
             
-            bool modifyOrder(const OrderId orderid, Price newprice, Quantity newquantity) { // change order's price and/or size    
+            std::expected<void, RejectReason> modifyOrder(const OrderId orderid, Price newprice, Quantity newquantity, std::vector<Trade>& trades) { // change order's price and/or size    
                 auto it = lookup.find(orderid); 
                 if (it == lookup.end())
-                    return false;
+                    return std::unexpected(RejectReason::ORDERNOTFOUND);
                 if (newprice == it->second->price && newquantity == it->second->quantity)
-                    return true; 
+                    return {}; 
 
                 Side orderside = it->second->side;
                 OrderType ordertype = it->second->type;  
-
+                
                 Order oldOrder = *lookup[orderid];
                 cancelOrder(orderid);
                 
                 Order modifiedOrder = Order{orderid, newprice, newquantity, orderside, ordertype}; 
-                if (modifiedOrder.quantity == 0 || !modifiedOrder.validate()) {
-                    addOrder(oldOrder);
-                    return false; 
+                if (modifiedOrder.quantity == 0) {
+                    addOrder(oldOrder, trades);
+                    return std::unexpected(RejectReason::ZEROQUANTITY);
                 }
-                addOrder(modifiedOrder);
+                if (!modifiedOrder.validate()) {
+                    addOrder(oldOrder, trades); 
+                    return std::unexpected(RejectReason::INVALIDORDER); 
+                }
+                addOrder(modifiedOrder, trades);
 
-                return true; 
+                return {}; 
+            }
+
+            bool modifyOrder(const OrderId orderid, Price newprice, Quantity newquantity) { // old modifyOrder so tests still pass  
+                std::vector<Trade> trades; 
+                auto res = modifyOrder(orderid, newprice, newquantity, trades); 
+
+                return res.has_value(); 
             }
 
             void clear() {
