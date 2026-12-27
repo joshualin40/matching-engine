@@ -9,6 +9,7 @@
 #include <print>
 #include <expected> 
 #include <memory> 
+#include <memory_resource>
 
 #include "types.h"
 #include "memory_pool.h"
@@ -183,11 +184,13 @@ namespace me {
                 lookup[slot->id] = slot; 
                 return slot; 
             }
-            MemoryPool<Order, ORDER_CAPACITY> pool; 
-
-            BookSide asks{Side::SELL};
-            BookSide bids{Side::BUY}; 
             
-            std::unordered_map<OrderId, Order*> lookup; // O(1) lookup
+            MemoryPool<Order, ORDER_CAPACITY> pool; 
+            std::pmr::unsynchronized_pool_resource nodePool; 
+
+            BookSide asks{Side::SELL, &nodePool};
+            BookSide bids{Side::BUY, &nodePool}; 
+            
+            std::pmr::unordered_map<OrderId, Order*> lookup{&nodePool}; // O(1) lookup
         };
 }
