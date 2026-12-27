@@ -147,11 +147,15 @@ const std::vector<OrderEvent>& orderFlow() {
 // cannot be optimized away.
 size_t replay(Orderbook& book, const std::vector<OrderEvent>& events) {
     size_t trades = 0;
+    std::vector<Trade> tradeVec; 
     for (const OrderEvent& e : events) {
         switch (e.action) {
-            case Action::ADD:
-                if (auto result = book.addOrder(e.order)) trades += result->size();
+            case Action::ADD: {
+                if (auto result = book.addOrder(e.order, tradeVec)) 
+                    trades += tradeVec.size();
+                tradeVec.clear(); 
                 break;
+            }
             case Action::CANCEL:
                 book.cancelOrder(e.order.id);
                 break;
