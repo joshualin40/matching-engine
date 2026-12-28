@@ -191,8 +191,9 @@ namespace me {
                 if (slot == nullptr) return nullptr; // not enough space
 
                 std::construct_at(slot, order); 
-                if (slot->side == Side::BUY) bids.levels[slot->price].append(slot);
-                else                         asks.levels[slot->price].append(slot);
+                BookSide& sameSide = slot->side == Side::BUY ? bids : asks; 
+                
+                sameSide.levels[slot->price].append(slot); 
 
                 lookup[slot->id] = slot; 
                 return slot; 
