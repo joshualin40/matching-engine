@@ -12,7 +12,6 @@ FetchContent_Declare(
     GIT_TAG        v1.16.0
     EXCLUDE_FROM_ALL
 )
-find_package(benchmark REQUIRED)
 
 # GoogleTest (vendored in external/googletest)
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
@@ -32,6 +31,19 @@ add_executable(tests
 target_include_directories(tests PRIVATE include)
 target_link_libraries(tests PRIVATE GTest::gtest_main)
 gtest_discover_tests(tests)
+
+FetchContent_Declare(
+    googlebenchmark
+    GIT_REPOSITORY https://github.com/google/benchmark.git
+    GIT_TAG        v1.9.5
+    EXCLUDE_FROM_ALL
+)
+
+set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+set(BENCHMARK_ENABLE_GTEST_TESTS OFF CACHE BOOL "" FORCE)
+set(BENCHMARK_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+
+FetchContent_MakeAvailable(googlebenchmark)
 
 add_executable(bench src/benchmark.cpp)
 target_include_directories(bench PRIVATE include)
