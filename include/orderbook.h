@@ -10,6 +10,7 @@
 #include <expected> 
 #include <memory> 
 #include <memory_resource>
+#include <bit> 
 
 #include "types.h"
 #include "memory_pool.h"
@@ -198,9 +199,17 @@ namespace me {
                 lookup[slot->id] = slot; 
                 return slot; 
             }
+        private: 
+            static constexpr std::size_t HASH_NODE = std::bit_ceil(16 + sizeof(std::pair<const OrderId, Order*>));
+            static constexpr std::size_t MAP_NODE = std::bit_ceil(32 + sizeof(std::pair<const Price, PriceLevel>));
+            static constexpr std::size_t BUCKET = 16;
             
             MemoryPool<Order, ORDER_CAPACITY> pool; 
-            std::pmr::unsynchronized_pool_resource nodePool; 
+            std::pmr::monotonic_buffer_resource buffer{
+                ORDER_CAPACITY * (HASH_NODE + MAP_NODE + BUCKET)
+            }; 
+
+            std::pmr::unsynchronized_pool_resource nodePool{&buffer}; 
 
             BookSide asks{Side::SELL, &nodePool};
             BookSide bids{Side::BUY, &nodePool}; 
