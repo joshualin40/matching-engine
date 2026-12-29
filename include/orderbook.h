@@ -9,6 +9,7 @@
 #include <print>
 #include <expected> 
 #include <memory> 
+#include <memory_resource>
 
 #include "types.h"
 #include "memory_pool.h"
@@ -16,18 +17,17 @@
 namespace me {
     class Orderbook {
         public:
-            Orderbook() = default;
+            Orderbook() {
+                lookup.reserve(ORDER_CAPACITY); 
+            }
 
-            
-            std::expected<std::vector<Trade>, RejectReason> addOrder(Order order) { 
+            std::expected<void, RejectReason> addOrder(Order order, std::vector<Trade>& trades) {
                 if (order.quantity == 0) 
                     return std::unexpected(RejectReason::ZEROQUANTITY);  
                 if (!order.validate())
                     return std::unexpected(RejectReason::INVALIDORDER); 
                 if (lookup.contains(order.id)) 
                     return std::unexpected(RejectReason::DUPLICATEID); 
-
-                std::vector<Trade> tradelist; 
                 
                 BookSide& sameSide = order.side == Side::BUY ? bids : asks; 
                 BookSide& oppositeSide = order.side == Side::BUY ? asks : bids; 
@@ -38,18 +38,26 @@ namespace me {
                 if (oppositeSide.levels.empty() && order.type == OrderType::MARKET)
                     return std::unexpected(RejectReason::NOLIQUIDITY);
 
-                tradelist = match(order);
+                match(order, trades);
 
-                if (tradelist.empty() && pool.isFull()) 
+                if (trades.empty() && pool.isFull()) 
                     return std::unexpected(RejectReason::POOLFULL);
 
                 if (order.quantity == 0 || order.type == OrderType::MARKET) // no order to rest
-                    return tradelist; 
+                    return {}; 
                 else restOrder(order); 
-            
-                return tradelist; 
+
+                return {}; 
             }
 
+            std::expected<std::vector<Trade>, RejectReason> addOrder(Order order) { 
+                std::vector<Trade> trades; 
+                if (auto result = addOrder(order, trades); !result)
+                    return std::unexpected(result.error());
+
+                return trades; 
+            }
+            
             bool cancelOrder(const OrderId orderid) { 
                 auto it = lookup.find(orderid); 
                 if (it != lookup.end()) {
@@ -128,9 +136,8 @@ namespace me {
             }
 
         private:
-            std::vector<Trade> match(Order& order) { 
+            void match(Order& order, std::vector<Trade>& trades) { 
                 Price price = order.price; 
-                std::vector<Trade> tradelist; 
                 
                 bool isBuy = order.side == Side::BUY; 
                 BookSide& oppositeSide = isBuy ? asks : bids; 
@@ -147,7 +154,7 @@ namespace me {
                     pricelevel.totalquantity -= decrement; // decrement totalquantity of pricelevel here
                     
                 
-                    tradelist.emplace_back(
+                    trades.emplace_back(
                         isBuy ? order.id : pricelevel.head->id,
                         isBuy ? pricelevel.head->id : order.id,
                         pricelevel.head->price,
@@ -161,9 +168,9 @@ namespace me {
                         pool.deallocate(filled);
                     }
                     if (pricelevel.isEmpty()) oppositeSide.levels.erase(oppositeSide.levels.begin()); 
-                    if (order.quantity == 0) return tradelist; 
+                    if (order.quantity == 0) return; 
                 }
-                return tradelist; 
+            
             }
             
             Order* restOrder(Order order) {
@@ -177,11 +184,13 @@ namespace me {
                 lookup[slot->id] = slot; 
                 return slot; 
             }
-            MemoryPool<Order, ORDER_CAPACITY> pool; 
-
-            BookSide asks{Side::SELL};
-            BookSide bids{Side::BUY}; 
             
-            std::unordered_map<OrderId, Order*> lookup; // O(1) lookup
+            MemoryPool<Order, ORDER_CAPACITY> pool; 
+            std::pmr::unsynchronized_pool_resource nodePool; 
+
+            BookSide asks{Side::SELL, &nodePool};
+            BookSide bids{Side::BUY, &nodePool}; 
+            
+            std::pmr::unordered_map<OrderId, Order*> lookup{&nodePool}; // O(1) lookup
         };
 }

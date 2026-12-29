@@ -10,6 +10,14 @@
       "cacheVariables": {
         "CMAKE_CXX_COMPILER": "/opt/homebrew/opt/llvm/bin/clang++"
       }
+    },
+    { 
+      "name": "macos-llvm-release", 
+      "displayName": "macOS Homebrew LLVM (Release)", 
+      "inherits": "macos-llvm", 
+      "binaryDir": "${sourceDir}/build-release", 
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } 
     }
   ]
 }
+

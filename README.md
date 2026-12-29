@@ -93,11 +93,45 @@ Freed slots are marked as poisoned with `ASAN_POISON_MEMORY_REGION`. Under an AS
 **`std::expected` for rejections.**
 Rejecting an order is normal business logic, not an exceptional event. `std::expected<std::vector<Trade>, RejectReason>` makes the caller handle both outcomes and avoids the cost of exceptions on the hot path.
 
-**Invariant checks.**
-`PriceLevel::validate()` checks that the list is consistent: head and tail agree, there are no cycles, every `prev`/`next` pair matches, every order has the level's price, and the quantities add up to `totalquantity`. `Orderbook::validate()` runs it for every level. These checks are O(n) and meant for tests and debugging only.
+## Benchmarking
 
-**Integer prices.**
-`Price` is an `int64_t` (in ticks) rather than a floating-point number, so price comparisons are exact.
+### Branching optimization (PR #4)
+
+| `BM_OrderFlow` (9 iterations) | Before | After | Change |
+|---|---:|---:|---:|
+| Time | 76.6 ms | 76.2 ms | −0.5% |
+| CPU | 76.4 ms | 76.2 ms | −0.3% |
+| Throughput (items/s) | 13.0823M | 13.1286M | +0.4% |
+
+Both runs: `trades=347.84k`, `fp=9d9f8d770b3711c7`.
+
+Why the benchmark is virtually the same: 
+- Compilers emit nearly identical machine code at -O2/-O3 while cache misses dominate runtime (and compile time stays flat since header includes are much larger than one deduplicated block)
+- However, it is still better for clean code, forcing logic in bids/asks to be the same 
+
+### Heap allocation optimizations (PR #5)
+
+Various optimizations were made to reduce heap allocations in the hot path. Allocations were counted by overloading the global `operator new` in the benchmark build.
+
+| `BM_OrderFlow` (9 iterations) | Before | After | Change |
+|---|---:|---:|---:|
+| Time | 79.4 ms | 37.0 ms | −53% |
+| CPU | 79.2 ms | 37.0 ms | −53% |
+| **Heap allocations** | **836.431k** | **14.048k** | **−98%** |
+| Throughput (items/s) | 12.6264M | 27.0439M | 2.14× |
+
+Both runs: `trades=347.84k`, `fp=9d9f8d770b3711c7`.
+
+| Step | Allocations | Time | Throughput (items/s) |
+|---|---:|---:|---:|
+| Baseline | 836.431k | 79.4 ms | 12.6264M |
+| 1. Reserve hash buckets | 836.414k | ~70 ms | 15.3136M |
+| 2. Reuse trade buffer | 500.012k | ~65 ms | 19.3603M |
+| 3. Pool map nodes | 14.048k | 37.0 ms | 27.0439M |
+
+1. **Reserve hash buckets.** The `Orderbook` constructor calls `lookup.reserve(ORDER_CAPACITY)`, so the hash map does not need to rehash as the book fills. This removes few allocations, but avoids the cost of rehashing.
+2. **Reuse one trade buffer.** `addOrder()` takes a `std::vector<Trade>&` from the caller instead of creating a new vector on each call. The original signature remains as a wrapper that returns a vector.
+3. **Pool map nodes.** The `bids`, `asks` and `lookup` maps are now `std::pmr` containers sharing one `std::pmr::unsynchronized_pool_resource`, which recycles freed nodes instead of going to the global heap for each one.
 
 ## Building and Testing
 

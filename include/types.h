@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <list>
 #include <print> 
+#include <memory_resource> 
 
 namespace me
 {
@@ -181,8 +182,8 @@ namespace me
     }; 
 
     struct BookSide {
-        BookSide(Side side_) : side(side_), levels(SideCompare{side_}) {}
+        BookSide(Side side_, std::pmr::memory_resource* nodes) : side(side_), levels(SideCompare{side_}, nodes) {}
         Side side; 
-        std::map<Price, PriceLevel, SideCompare> levels; 
+        std::pmr::map<Price, PriceLevel, SideCompare> levels; 
     }; 
 };
