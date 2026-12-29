@@ -14,10 +14,6 @@ A limit order book and matching engine written in C++23.
 
 ## To-do
 - Optimize Clear and Modify methods
-- Refactor Orderbook to avoid duplicate code, using techniques such as if constexpr compile time evaluation
-- Refactor Orderbook and tests so that addOrder returns a callback instead of a std::vector<Trades> to avoid heap allocation in the hot-path
-- Other various optimizations, including 
-- Show performance differences before and after optimizations
 - Introduce multithreading: using a lock-free SPSC queue, and benchmark. 
 
 ## Key Takeaways and Learnings
@@ -109,29 +105,29 @@ Why the benchmark is virtually the same:
 - Compilers emit nearly identical machine code at -O2/-O3 while cache misses dominate runtime (and compile time stays flat since header includes are much larger than one deduplicated block)
 - However, it is still better for clean code, forcing logic in bids/asks to be the same 
 
-### Heap allocation optimizations (PR #5)
+### Heap allocation optimizations (PR #5/6)
 
 Various optimizations were made to reduce heap allocations in the hot path. Allocations were counted by overloading the global `operator new` in the benchmark build.
 
 | `BM_OrderFlow` (9 iterations) | Before | After | Change |
 |---|---:|---:|---:|
-| Time | 79.4 ms | 37.0 ms | −53% |
-| CPU | 79.2 ms | 37.0 ms | −53% |
-| **Heap allocations** | **836.431k** | **14.048k** | **−98%** |
-| Throughput (items/s) | 12.6264M | 27.0439M | 2.14× |
+| Time | 79.4 ms | 37.9 ms | −52% |
+| CPU | 79.2 ms | 37.9 ms | −52% |
+| **Heap allocations** | **836.431k** | **45** | **−99.99%** |
+| Throughput (items/s) | 12.6264M | 26.3735M | 2.09× |
 
-Both runs: `trades=347.84k`, `fp=9d9f8d770b3711c7`.
+Both runs: `fp=9d9f8d770b3711c7`. Trades went from `347.84k` to `362.317k` only because trades from `modifyOrder()` are now counted.
 
 | Step | Allocations | Time | Throughput (items/s) |
 |---|---:|---:|---:|
 | Baseline | 836.431k | 79.4 ms | 12.6264M |
 | 1. Reserve hash buckets | 836.414k | ~70 ms | 15.3136M |
 | 2. Reuse trade buffer | 500.012k | ~65 ms | 19.3603M |
-| 3. Pool map nodes | 14.048k | 37.0 ms | 27.0439M |
+| 3. Pool map nodes | 45 | 37.9 ms | 26.3735M |
 
 1. **Reserve hash buckets.** The `Orderbook` constructor calls `lookup.reserve(ORDER_CAPACITY)`, so the hash map does not need to rehash as the book fills. This removes few allocations, but avoids the cost of rehashing.
 2. **Reuse one trade buffer.** `addOrder()` takes a `std::vector<Trade>&` from the caller instead of creating a new vector on each call. The original signature remains as a wrapper that returns a vector.
-3. **Pool map nodes.** The `bids`, `asks` and `lookup` maps are now `std::pmr` containers sharing one `std::pmr::unsynchronized_pool_resource`, which recycles freed nodes instead of going to the global heap for each one.
+3. **Pool map nodes.** The `bids`, `asks` and `lookup` maps are now `std::pmr` containers sharing one `std::pmr::unsynchronized_pool_resource`, which recycles freed nodes instead of going to the global heap for each one. `modifyOrder()` was also changed to reuse the caller's trade buffer, which removed the last ~14k allocations.
 
 ## Building and Testing
 

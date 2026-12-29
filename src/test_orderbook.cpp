@@ -1086,3 +1086,24 @@ void runAgainstReference(uint64_t seed, int steps) {
 TEST(OrderbookTest, RandomFlowMatchesReferenceBook) {
     for (uint64_t seed : {1, 2, 3, 42, 1234}) runAgainstReference(seed, 5'000);
 }
+
+TEST(OrderbookTest, RejectModifyWhenInvalid) {
+    Orderbook book; 
+
+    book.addOrder(Order{1, 40, 40, Side::BUY, OrderType::LIMIT}); 
+    ASSERT_FALSE(book.modifyOrder(1, 100, 0)); 
+    ASSERT_EQ(book.getBid(), 40); // attempted cancel on Order stays in book if modify is rejected 
+}
+
+TEST(OrderbookTest, MarketBuyTrades) {
+    Orderbook book; 
+
+    book.addOrder(Order{1, 100, 10, Side::BUY, OrderType::LIMIT}); 
+    book.addOrder(Order{2, 99, 20, Side::BUY, OrderType::LIMIT}); 
+    book.addOrder(Order{3, 98, 30, Side::BUY, OrderType::LIMIT}); 
+
+    book.addOrder(Order{4, 101, 10, Side::SELL, OrderType::LIMIT}); 
+
+    ASSERT_TRUE(book.addOrder(Order{5, 101, std::numeric_limits<Quantity>::max() - 8, Side::SELL, OrderType::MARKET})); // std::expected evaluates to bool 
+
+}

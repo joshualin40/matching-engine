@@ -160,7 +160,9 @@ size_t replay(Orderbook& book, const std::vector<OrderEvent>& events) {
                 book.cancelOrder(e.order.id);
                 break;
             case Action::MODIFY:
-                book.modifyOrder(e.order.id, e.order.price, e.order.quantity);
+                book.modifyOrder(e.order.id, e.order.price, e.order.quantity, tradeVec);
+                trades += tradeVec.size();
+                tradeVec.clear();
                 break;
         }
     }

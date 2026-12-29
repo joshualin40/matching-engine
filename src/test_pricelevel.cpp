@@ -451,3 +451,24 @@ TEST_F(PriceLevelTest, RandomOpsMatchReferenceModel) {
         ASSERT_TRUE(level.validate()) << "step " << step;
     }
 }
+
+TEST_F(PriceLevelTest, RemoveClearsAllLinks) {
+    Order* a = add(1, 10);
+    Order* b = add(2, 20);
+    Order* c = add(3, 30);
+
+    level.remove(a); // head
+    EXPECT_EQ(a->next, nullptr);
+    EXPECT_EQ(a->prev, nullptr);
+    expectLevel({2, 3}, 50);
+
+    level.remove(c); // tail
+    EXPECT_EQ(c->next, nullptr);
+    EXPECT_EQ(c->prev, nullptr);
+    expectLevel({2}, 20);
+
+    level.remove(b); // only order left
+    EXPECT_EQ(b->next, nullptr);
+    EXPECT_EQ(b->prev, nullptr);
+    expectLevel({}, 0);
+}

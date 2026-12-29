@@ -36,6 +36,7 @@ namespace me
         NOLIQUIDITY,
         QUANTITYOVERFLOW,
         INVALIDORDER,
+        ORDERNOTFOUND,
         COUNT
     };
 
@@ -99,7 +100,7 @@ namespace me
             
             if (order == head && order == tail) // Only one order in the list
             {
-                head = nullptr;
+                head = nullptr; 
                 tail = nullptr;
                 return;
             }
@@ -107,6 +108,8 @@ namespace me
             if (order == head)
             {
                 head = order->next;
+                order->next = nullptr;
+                order->prev = nullptr; 
                 if (head)
                     head->prev = nullptr;
                 return;
@@ -115,6 +118,8 @@ namespace me
             if (order == tail)
             {
                 tail = order->prev;
+                order->prev = nullptr;
+                order->next = nullptr; 
                 if (tail)
                     tail->next = nullptr;
                 return;
