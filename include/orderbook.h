@@ -62,16 +62,13 @@ namespace me {
                 auto it = lookup.find(orderid); 
                 if (it != lookup.end()) {
                     Order* orderptr = it->second; 
-                    if (orderptr->side == Side::BUY) {
-                        bids.levels[orderptr->price].remove(orderptr);
-                        if (bids.levels[orderptr->price].isEmpty()) 
-                            bids.levels.erase(orderptr->price); 
-                    }
-                    else { 
-                        asks.levels[orderptr->price].remove(orderptr);
-                        if (asks.levels[orderptr->price].isEmpty()) 
-                            asks.levels.erase(orderptr->price); 
-                    }
+
+                    BookSide& sameSide = orderptr->side == Side::BUY ? bids : asks; 
+                    auto levelIt = sameSide.levels.find(orderptr->price); 
+                    levelIt->second.remove(orderptr);
+                    if (levelIt->second.isEmpty()) 
+                        sameSide.levels.erase(levelIt); 
+
                     lookup.erase(orderid); 
                     pool.deallocate(orderptr); 
                     return true; 
@@ -194,8 +191,9 @@ namespace me {
                 if (slot == nullptr) return nullptr; // not enough space
 
                 std::construct_at(slot, order); 
-                if (slot->side == Side::BUY) bids.levels[slot->price].append(slot);
-                else                         asks.levels[slot->price].append(slot);
+                BookSide& sameSide = slot->side == Side::BUY ? bids : asks; 
+                
+                sameSide.levels[slot->price].append(slot); 
 
                 lookup[slot->id] = slot; 
                 return slot; 
