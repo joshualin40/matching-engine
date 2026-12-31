@@ -71,16 +71,16 @@ namespace me
     {
         Order *head{nullptr};
         Order *tail{nullptr};
-        Quantity totalquantity{};
+        Quantity total_quantity{};
 
         void append(Order* order)
         {
-            if (std::numeric_limits<Quantity>::max() - totalquantity < order->quantity)
+            if (std::numeric_limits<Quantity>::max() - total_quantity < order->quantity)
                 throw std::runtime_error("Incoming Order too large"); 
             order->next = nullptr; 
             order->prev = nullptr; // clear previous links
 
-            totalquantity += order->quantity;
+            total_quantity += order->quantity;
             if (isEmpty())
             {
                 head = order;
@@ -96,7 +96,7 @@ namespace me
         { // precondition: order is in price level
             if (!order)
                 return;
-            totalquantity -= order->quantity;
+            total_quantity -= order->quantity;
             
             if (order == head && order == tail) // Only one order in the list
             {
@@ -141,7 +141,7 @@ namespace me
             if ((head && !tail) || (!head && tail))
                 return false;
             if (!head) 
-                return (totalquantity == 0);
+                return (total_quantity == 0);
             if (head->prev != nullptr || tail->next != nullptr)
                 return false;
 
@@ -167,7 +167,7 @@ namespace me
                 if (curr->price != headprice)
                     return false; 
             }
-            if (quantity_ != totalquantity)
+            if (quantity_ != total_quantity)
                 return false;
 
             return true;
