@@ -5,14 +5,16 @@ A limit order book and matching engine written in C++23.
 ## Current Features
 
 - Limit and market orders
-- Order cancellation by ID in O(1) lookup
+- Three-thread pipeline (gateway → matching → publisher) connected by lock-free SPSC queues
 - Price-time priority matching (best price first, then oldest order first)
-- Fixed-capacity memory pool, so the hot path does no heap allocation for orders
-- Rejection of bad orders with clear reasons (`ZeroQuantity`, `DuplicateId`, `PoolFull`) through `std::expected`
-- Debug invariant checks for every price level
+- `std::pmr` containers for the book and ID lookup, backed by a preallocated buffer 
+- Fixed-capacity memory pool for all orders with an intrusive linked list at each price level
+- Rejection of bad orders with clear reasons through std::expected
 - Unit tests with GoogleTest and a benchmark with Google Benchmark
 
 ## Benchmarking
+
+Measured on a MacBook Pro (Apple M4, 4P + 6E cores, 16 GB RAM), macOS 26.6.2, Homebrew Clang 23.1.6, `-O3 -DNDEBUG`.
 
 ### Branching optimization (PR #4)
 
@@ -56,22 +58,13 @@ Both runs: `fp=9d9f8d770b3711c7`. Trades went from `347.84k` to `362.317k` only 
 
 ## Building and Testing
 
-Requirements: a C++23 compiler, CMake 3.28+, and [Google Benchmark](https://github.com/google/benchmark) installed. GoogleTest is vendored in `external/`.
+Requirements: a C++23 compiler and CMake 3.28+.
 
 ```bash
 cmake -S . -B build
 cmake --build build
 ctest --test-dir build
 ```
-
-To build with AddressSanitizer so the pool poisoning is enforced:
-
-```bash
-cmake -S . -B build-asan -DCMAKE_CXX_FLAGS="-fsanitize=address -fno-omit-frame-pointer"
-cmake --build build-asan
-ctest --test-dir build-asan
-```
-
 ### Benchmark
 
 `src/benchmark.cpp` replays a fixed stream of 1,000,000 events (60% adds, 25% cancels, 15% modifies) into a fresh `Orderbook`. The stream comes from a seeded SplitMix64 generator and plain integer arithmetic, not `<random>` distributions, whose output varies between standard libraries. Every compiler and platform therefore produces the same orders. The benchmark label prints a fingerprint of the stream: it must read `fp=9d9f8d770b3711c7`, or you are not benchmarking the same flow.
