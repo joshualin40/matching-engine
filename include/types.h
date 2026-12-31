@@ -4,6 +4,10 @@
 #include <list>
 #include <print> 
 #include <memory_resource> 
+#include <variant> 
+#include <vector> 
+#include <map> 
+#include <utility> 
 
 namespace me
 {
@@ -37,6 +41,7 @@ namespace me
         QUANTITYOVERFLOW,
         INVALIDORDER,
         ORDERNOTFOUND,
+        TRADEBUFFERNOTEMPTY, 
         COUNT
     };
 
@@ -190,5 +195,23 @@ namespace me
         BookSide(Side side_, std::pmr::memory_resource* nodes) : side(side_), levels(SideCompare{side_}, nodes) {}
         Side side; 
         std::pmr::map<Price, PriceLevel, SideCompare> levels; 
+    }; 
+
+    enum class Action : std::uint8_t {
+        ADD,
+        CANCEL,
+        MODIFY,
+        CLEAR,
+        COUNT
+    };
+
+    struct OrderEvent {
+        Action action;
+        Order order; // ADD: the order to add. CANCEL: order.id. MODIFY: id, new price, new quantity.
+    };
+
+    struct TradeEvent {
+        Action action; // action that produced the TradeEvent
+        std::variant<std::monostate, bool, std::vector<Trade>, RejectReason> event; 
     }; 
 };

@@ -197,7 +197,7 @@ namespace me {
                 BookSide& sameSide = slot->side == Side::BUY ? bids : asks; 
                 
                 sameSide.levels[slot->price].append(slot); 
-
+            
                 lookup[slot->id] = slot; 
                 return slot; 
             }
@@ -205,7 +205,7 @@ namespace me {
             static constexpr std::size_t HASH_NODE = std::bit_ceil(16 + sizeof(std::pair<const OrderId, Order*>));
             static constexpr std::size_t MAP_NODE = std::bit_ceil(32 + sizeof(std::pair<const Price, PriceLevel>));
             static constexpr std::size_t BUCKET = 16;
-            
+
             MemoryPool<Order, ORDER_CAPACITY> pool; 
             std::pmr::monotonic_buffer_resource buffer{
                 ORDER_CAPACITY * (HASH_NODE + MAP_NODE + BUCKET)

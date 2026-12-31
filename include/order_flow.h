@@ -1,8 +1,11 @@
+#pragma once
+
 #include <cstdint>
 #include <cstdio>
 #include <memory>
 #include <vector>
 #include "orderbook.h"
+#include "types.h"
 
 using namespace me; 
 
@@ -31,13 +34,6 @@ public:
 
 private:
     uint64_t state;
-};
-
-enum class Action : uint8_t { ADD, CANCEL, MODIFY };
-
-struct OrderEvent {
-    Action action;
-    Order order; // ADD: the order to add. CANCEL: order.id. MODIFY: id, new price, new quantity.
 };
 
 // Event mix (percent of events)
@@ -168,5 +164,4 @@ size_t replay(Orderbook& book, const std::vector<OrderEvent>& events) {
     }
     return trades;
 }
-
 } // namespace

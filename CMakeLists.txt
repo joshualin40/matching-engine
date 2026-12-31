@@ -5,6 +5,7 @@ project(MatchingEngine LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# testing build
 include(FetchContent)
 FetchContent_Declare(
     googletest
@@ -17,21 +18,28 @@ FetchContent_Declare(
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
 
-
 FetchContent_MakeAvailable(googletest)
 
 enable_testing()
 include(GoogleTest)
 
+option(ENABLE_TSAN "Enable ThreadSanitizer" OFF)
+if(ENABLE_TSAN)
+    add_compile_options(-fsanitize=thread -g)
+    add_link_options(-fsanitize=thread)
+endif()
+
 add_executable(tests 
     src/test_orderbook.cpp
     src/test_pricelevel.cpp
     src/test_memorypool.cpp
+    src/test_spsc_queue.cpp
 )
 target_include_directories(tests PRIVATE include)
 target_link_libraries(tests PRIVATE GTest::gtest_main)
 gtest_discover_tests(tests)
 
+#benchmark build
 FetchContent_Declare(
     googlebenchmark
     GIT_REPOSITORY https://github.com/google/benchmark.git
@@ -45,6 +53,14 @@ set(BENCHMARK_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
 
 FetchContent_MakeAvailable(googlebenchmark)
 
-add_executable(bench src/benchmark.cpp)
+add_executable(bench 
+    src/benchmark.cpp
+)
 target_include_directories(bench PRIVATE include)
 target_link_libraries(bench PRIVATE benchmark::benchmark)
+
+# pipeline build with SPSC Queue
+add_executable(pipeline 
+    src/pipeline.cpp
+)
+target_include_directories(pipeline PRIVATE include)
