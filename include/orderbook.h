@@ -96,7 +96,7 @@ namespace me {
                 if (modifiedOrder.price == it->second->price && modifiedOrder.quantity == it->second->quantity) // nothing to modify
                     return {}; 
                 
-                BookSide same_side = orderside == Side::BUY ? bids : asks;
+                BookSide& same_side = orderside == Side::BUY ? bids : asks;
                 auto new_level = same_side.levels.find(new_price);  
                 if (new_level != same_side.levels.end() && std::numeric_limits<Quantity>::max() - new_level->second.total_quantity < new_quantity)
                     return std::unexpected(RejectReason::QUANTITYOVERFLOW); 
