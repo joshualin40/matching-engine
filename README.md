@@ -56,6 +56,19 @@ Both runs: `fp=9d9f8d770b3711c7`. Trades went from `347.84k` to `362.317k` only 
 3. **Pool map nodes.** The `bids`, `asks` and `lookup` maps are now `std::pmr` containers sharing one `std::pmr::unsynchronized_pool_resource`, which recycles freed nodes instead of allocating on the global heap for each one. `modifyOrder()` was also changed to reuse the caller's trade buffer, which removed the last ~14k allocations.
 4. **Back the pool with a monotonic buffer.** The node pool uses upstream resource `std::pmr::monotonic_buffer_resource`, sized from `ORDER_CAPACITY` and allocated up front, instead of from the heap. 
 
+### P50, P90, and P99 Latency
+
+| `BM_OrderFlowLatency` (1 iteration) | Latency per event |
+|---|---:|
+| p50 | 41 ns (one clock tick) |
+| p90 | 83 ns |
+| p99 | 167 ns |
+
+Each of the 1,000,000 events is timed individually with `std::chrono::steady_clock`. The first 10% of samples are dropped as warm-up, leaving 900,000.
+
+- **Clock resolution.** The std::chrono::steady_clock advances in steps of about 42 ns on this machine, so the results are multiples of one tick: p50 is one tick, p90 two and p99 four. The p50 is at the limit of what the clock can resolve, so treat it as approximate.
+- **Clock overhead.** The samples include some of the cost of reading the clock. Latency is measured in a separate benchmark so that this cost does not affect the previous benchmarking. 
+
 ## Building and Testing
 
 Requirements: a C++23 compiler and CMake 3.28+.

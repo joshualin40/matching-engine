@@ -30,10 +30,10 @@ if(ENABLE_TSAN)
 endif()
 
 add_executable(tests 
-    src/test_orderbook.cpp
-    src/test_pricelevel.cpp
-    src/test_memorypool.cpp
-    src/test_spsc_queue.cpp
+    tests/test_orderbook.cpp
+    tests/test_pricelevel.cpp
+    tests/test_memorypool.cpp
+    tests/test_spsc_queue.cpp
 )
 target_include_directories(tests PRIVATE include)
 target_link_libraries(tests PRIVATE GTest::gtest_main)

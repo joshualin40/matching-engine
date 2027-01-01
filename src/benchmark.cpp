@@ -5,6 +5,8 @@
 #include <atomic> 
 #include <cstdlib> 
 #include <new>
+#include <chrono> 
+#include <vector> 
 
 static std::atomic<std::size_t> allocations{0};
 
@@ -57,5 +59,39 @@ static void BM_OrderFlow(benchmark::State &state)
     static_cast<double>(replayAllocations), benchmark::Counter::kAvgIterations);
 }
 
+static void BM_OrderFlowLatency(benchmark::State &state) {
+    const auto &events = orderFlow();
+    size_t trades = 0;
+
+    Clock clock; 
+    std::vector<int64_t> samples; 
+    samples.reserve(events.size()); 
+
+    for (auto _ : state)
+    {
+        // A fresh book every iteration so each run replays the same stream from
+        // an empty book. Building and freeing the 1M-slot pool is not timed.
+        state.PauseTiming();
+        auto book = std::make_unique<Orderbook>();
+        state.ResumeTiming();
+        
+        trades = replayTimed(*book, events, clock, samples);
+        benchmark::DoNotOptimize(trades);
+
+        state.PauseTiming();
+        book.reset();
+        state.ResumeTiming();
+    }
+
+        // drop the first 10% as warm-up, before sorting
+    samples.erase(samples.begin(), samples.begin() + samples.size() / 10);
+    std::sort(samples.begin(), samples.end());
+
+    state.counters["p50_ns"] = percentile(samples, 50);
+    state.counters["p90_ns"] = percentile(samples, 90);
+    state.counters["p99_ns"] = percentile(samples, 99);
+}
+
 BENCHMARK(BM_OrderFlow)->Unit(benchmark::kMillisecond)->Iterations(9);
+BENCHMARK(BM_OrderFlowLatency)->Unit(benchmark::kMillisecond)->Iterations(1);
 BENCHMARK_MAIN();
