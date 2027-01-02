@@ -12,6 +12,7 @@ lib/
 .cache/
 
 notes.md 
+writeup.md
 
 # CMake
 CMakeCache.txt

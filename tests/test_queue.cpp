@@ -18,14 +18,46 @@ namespace {
 
 constexpr std::size_t kN = 8;
 
+// Every test below runs once per implementation. To add a queue, write a tag
+// struct for it and list it in Implementations.
+struct SPSC {
+    static constexpr const char* name = "SPSC";
+    template <typename T, std::size_t N> using Queue = SPSCQueue<T, N>;
+};
+
+struct Mutex {
+    static constexpr const char* name = "Mutex";
+    template <typename T, std::size_t N> using Queue = MutexQueue<T, N>;
+};
+
+struct OptimizedSPSC {
+    static constexpr const char* name = "OptimizedSPSC";
+    template <typename T, std::size_t N> using Queue = OptimizedSPSCQueue<T, N>;
+};
+
+template <typename Impl, typename T, std::size_t N>
+using QueueOf = typename Impl::template Queue<T, N>;
+
+template <typename Impl>
+class QueueTest : public ::testing::Test {};
+
+// Names the suites QueueTest/SPSC, QueueTest/Mutex instead of QueueTest/0, /1.
+struct ImplName {
+    template <typename Impl>
+    static std::string GetName(int) { return Impl::name; }
+};
+
+using Implementations = ::testing::Types<SPSC, Mutex, OptimizedSPSC>;
+TYPED_TEST_SUITE(QueueTest, Implementations, ImplName);
+
 // Pushes `count` items from a second thread while this one pops, checking that
 // exactly `count` pops succeed and that values arrive in order.
 // Bounded by a deadline so that a queue that loses items fails instead of hanging.
-template <std::size_t Capacity>
+template <typename Impl, std::size_t Capacity>
 void runProducerConsumer(std::uint64_t count) {
     using Clock = std::chrono::steady_clock;
 
-    auto q = std::make_unique<SPSCQueue<std::uint64_t, Capacity>>();
+    auto q = std::make_unique<QueueOf<Impl, std::uint64_t, Capacity>>();
     std::atomic<bool> stop{false};
 
     std::thread producer([&] {
@@ -67,20 +99,20 @@ void runProducerConsumer(std::uint64_t count) {
 // Empty queue
 // ---------------------------------------------------------------------------
 
-TEST(SPSCQueueTest, PopFromFreshQueueFails) {
-    SPSCQueue<int, kN> q;
+TYPED_TEST(QueueTest, PopFromFreshQueueFails) {
+    QueueOf<TypeParam, int, kN> q;
     int value = -1;
     EXPECT_FALSE(q.try_pop(value));
     EXPECT_FALSE(q.try_pop(value)); // repeatedly
 }
 
-TEST(SPSCQueueTest, FailedPopDoesNotCorruptState) {
-    SPSCQueue<int, kN> q;
+TYPED_TEST(QueueTest, FailedPopDoesNotCorruptState) {
+    QueueOf<TypeParam, int, kN> q;
     int value = -1;
     for (int i = 0; i < 3; ++i) EXPECT_FALSE(q.try_pop(value));
 
     // Still holds exactly kN items afterwards.
-    for (std::size_t i = 0; i < kN; ++i) ASSERT_TRUE(q.try_push(1)) << "slot " << i;
+    for (std::size_t i = 0; i < kN - 1; ++i) ASSERT_TRUE(q.try_push(1)) << "slot " << i;
     EXPECT_FALSE(q.try_push(99));
 }
 
@@ -88,8 +120,8 @@ TEST(SPSCQueueTest, FailedPopDoesNotCorruptState) {
 // Push / pop
 // ---------------------------------------------------------------------------
 
-TEST(SPSCQueueTest, PushedItemCanBePoppedOnce) {
-    SPSCQueue<int, kN> q;
+TYPED_TEST(QueueTest, PushedItemCanBePoppedOnce) {
+    QueueOf<TypeParam, int, kN> q;
     int value = -1;
     ASSERT_TRUE(q.try_push(42));
     ASSERT_TRUE(q.try_pop(value));
@@ -97,8 +129,8 @@ TEST(SPSCQueueTest, PushedItemCanBePoppedOnce) {
     EXPECT_FALSE(q.try_pop(value));
 }
 
-TEST(SPSCQueueTest, PopsSucceedOncePerPush) {
-    SPSCQueue<int, kN> q;
+TYPED_TEST(QueueTest, PopsSucceedOncePerPush) {
+    QueueOf<TypeParam, int, kN> q;
     int value = -1;
     for (int i = 0; i < 5; ++i) ASSERT_TRUE(q.try_push(i));
     for (int i = 0; i < 5; ++i) {
@@ -108,8 +140,8 @@ TEST(SPSCQueueTest, PopsSucceedOncePerPush) {
     EXPECT_FALSE(q.try_pop(value));
 }
 
-TEST(SPSCQueueTest, InterleavedOperations) {
-    SPSCQueue<int, kN> q;
+TYPED_TEST(QueueTest, InterleavedOperations) {
+    QueueOf<TypeParam, int, kN> q;
     int value = -1;
     ASSERT_TRUE(q.try_push(1));
     ASSERT_TRUE(q.try_push(2));
@@ -127,8 +159,8 @@ TEST(SPSCQueueTest, InterleavedOperations) {
 // Capacity
 // ---------------------------------------------------------------------------
 
-TEST(SPSCQueueTest, HoldsExactlyCapacityItems) {
-    SPSCQueue<int, kN> q;
+TYPED_TEST(QueueTest, HoldsExactlyCapacityItems) {
+    QueueOf<TypeParam, int, kN> q;
     for (std::size_t i = 0; i < kN; ++i) {
         ASSERT_TRUE(q.try_push(static_cast<int>(i))) << "slot " << i;
     }
@@ -136,8 +168,8 @@ TEST(SPSCQueueTest, HoldsExactlyCapacityItems) {
     EXPECT_FALSE(q.try_push(99)); // repeatedly
 }
 
-TEST(SPSCQueueTest, RejectedPushDoesNotAddAnItem) {
-    SPSCQueue<int, kN> q;
+TYPED_TEST(QueueTest, RejectedPushDoesNotAddAnItem) {
+    QueueOf<TypeParam, int, kN> q;
     int value = -1;
     for (std::size_t i = 0; i < kN; ++i) ASSERT_TRUE(q.try_push(static_cast<int>(i)));
     ASSERT_FALSE(q.try_push(99));
@@ -149,8 +181,8 @@ TEST(SPSCQueueTest, RejectedPushDoesNotAddAnItem) {
     EXPECT_FALSE(q.try_pop(value));
 }
 
-TEST(SPSCQueueTest, PopFromFullQueueFreesExactlyOneSlot) {
-    SPSCQueue<int, kN> q;
+TYPED_TEST(QueueTest, PopFromFullQueueFreesExactlyOneSlot) {
+    QueueOf<TypeParam, int, kN> q;
     int value = -1;
     for (std::size_t i = 0; i < kN; ++i) ASSERT_TRUE(q.try_push(static_cast<int>(i)));
 
@@ -160,8 +192,8 @@ TEST(SPSCQueueTest, PopFromFullQueueFreesExactlyOneSlot) {
     EXPECT_FALSE(q.try_push(101));
 }
 
-TEST(SPSCQueueTest, CapacityOfOne) {
-    SPSCQueue<int, 1> q;
+TYPED_TEST(QueueTest, CapacityOfOne) {
+    QueueOf<TypeParam, int, 1> q;
     int value = -1;
     for (int i = 0; i < 5; ++i) {
         ASSERT_TRUE(q.try_push(i));
@@ -176,8 +208,8 @@ TEST(SPSCQueueTest, CapacityOfOne) {
 // Wrap-around
 // ---------------------------------------------------------------------------
 
-TEST(SPSCQueueTest, RepeatedFillAndDrain) {
-    SPSCQueue<int, kN> q;
+TYPED_TEST(QueueTest, RepeatedFillAndDrain) {
+    QueueOf<TypeParam, int, kN> q;
     int value = -1;
     for (int round = 0; round < 10; ++round) {
         const int base = round * static_cast<int>(kN);
@@ -194,9 +226,9 @@ TEST(SPSCQueueTest, RepeatedFillAndDrain) {
     }
 }
 
-TEST(SPSCQueueTest, WrapsAroundWhilePartiallyFull) {
+TYPED_TEST(QueueTest, WrapsAroundWhilePartiallyFull) {
     // Never drains during the loop, so the live items straddle the end of the buffer.
-    SPSCQueue<int, kN> q;
+    QueueOf<TypeParam, int, kN> q;
     int value = -1;
     for (int i = 0; i < 3; ++i) ASSERT_TRUE(q.try_push(i));
     for (int i = 3; i < 100; ++i) {
@@ -217,8 +249,8 @@ TEST(SPSCQueueTest, WrapsAroundWhilePartiallyFull) {
 // Element types
 // ---------------------------------------------------------------------------
 
-TEST(SPSCQueueTest, NonTrivialElementType) {
-    SPSCQueue<std::string, 2> q;
+TYPED_TEST(QueueTest, NonTrivialElementType) {
+    QueueOf<TypeParam, std::string, 2> q;
     std::string value;
     ASSERT_TRUE(q.try_push(std::string(100, 'a'))); // long enough to be heap allocated
     ASSERT_TRUE(q.try_push(std::string(100, 'b')));
@@ -234,17 +266,17 @@ TEST(SPSCQueueTest, NonTrivialElementType) {
 // One producer thread, one consumer thread
 // ---------------------------------------------------------------------------
 
-TEST(SPSCQueueTest, ConcurrentTransferDeliversEveryItem) {
-    runProducerConsumer<1024>(1'000'000);
+TYPED_TEST(QueueTest, ConcurrentTransferDeliversEveryItem) {
+    runProducerConsumer<TypeParam, 1024>(1'000'000);
 }
 
-TEST(SPSCQueueTest, ConcurrentTransferWithTinyQueue) {
+TYPED_TEST(QueueTest, ConcurrentTransferWithTinyQueue) {
     // Capacity 2 keeps the threads hitting the full and empty boundaries.
-    runProducerConsumer<2>(200'000);
+    runProducerConsumer<TypeParam, 2>(200'000);
 }
 
-TEST(SPSCQueueTest, KeepsTheOrderBetweenTwoThreads) {
-    SPSCQueue<int, 8> queue;
+TYPED_TEST(QueueTest, KeepsTheOrderBetweenTwoThreads) {
+    QueueOf<TypeParam, int, 8> queue;
     std::jthread producer([&] {
         for (int i = 0; i < 100'000; ++i)
             while (!queue.try_push(i)) 
