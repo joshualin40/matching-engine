@@ -51,7 +51,7 @@ protected:
     void expectLevel(const std::vector<OrderId>& ids, Quantity total) {
         EXPECT_EQ(forwardIds(), ids);
         EXPECT_EQ(backwardIds(), ids);
-        EXPECT_EQ(level.totalquantity, total);
+        EXPECT_EQ(level.total_quantity, total);
         EXPECT_EQ(level.isEmpty(), ids.empty());
         if (ids.empty()) {
             EXPECT_EQ(level.head, nullptr);
@@ -78,7 +78,7 @@ TEST_F(PriceLevelTest, DefaultConstructedIsEmpty) {
     EXPECT_TRUE(level.isEmpty());
     EXPECT_EQ(level.head, nullptr);
     EXPECT_EQ(level.tail, nullptr);
-    EXPECT_EQ(level.totalquantity, 0u);
+    EXPECT_EQ(level.total_quantity, 0u);
 }
 
 TEST_F(PriceLevelTest, EmptyLevelValidates) {
@@ -86,7 +86,7 @@ TEST_F(PriceLevelTest, EmptyLevelValidates) {
 }
 
 TEST_F(PriceLevelTest, EmptyLevelWithNonZeroTotalIsInvalid) {
-    level.totalquantity = 5;
+    level.total_quantity = 5;
     EXPECT_FALSE(level.validate());
 }
 
@@ -118,11 +118,11 @@ TEST_F(PriceLevelTest, AppendManyPreservesFifoOrder) {
 
 TEST_F(PriceLevelTest, AppendAccumulatesTotalQuantity) {
     add(1, 5);
-    EXPECT_EQ(level.totalquantity, 5u);
+    EXPECT_EQ(level.total_quantity, 5u);
     add(2, 7);
-    EXPECT_EQ(level.totalquantity, 12u);
+    EXPECT_EQ(level.total_quantity, 12u);
     add(3, 100);
-    EXPECT_EQ(level.totalquantity, 112u);
+    EXPECT_EQ(level.total_quantity, 112u);
 }
 
 TEST_F(PriceLevelTest, AppendLargeSingleOrderAccepted) {
@@ -247,7 +247,7 @@ TEST_F(PriceLevelTest, RemoveAfterPartialFillUsesCurrentQuantity) {
     Order* a = add(1, 10);
     add(2, 20);
     a->quantity -= 4;
-    level.totalquantity -= 4;
+    level.total_quantity -= 4;
     EXPECT_TRUE(level.validate());
     level.remove(a);
     expectLevel({2}, 20);
@@ -386,14 +386,14 @@ TEST_F(PriceLevelTest, ValidateDetectsBrokenBackLink) {
 TEST_F(PriceLevelTest, ValidateDetectsTotalTooHigh) {
     add(1, 10);
     add(2, 20);
-    level.totalquantity += 1;
+    level.total_quantity += 1;
     EXPECT_FALSE(level.validate());
 }
 
 TEST_F(PriceLevelTest, ValidateDetectsTotalTooLow) {
     add(1, 10);
     add(2, 20);
-    level.totalquantity -= 1;
+    level.total_quantity -= 1;
     EXPECT_FALSE(level.validate());
 }
 
@@ -414,7 +414,7 @@ TEST_F(PriceLevelTest, ValidateDetectsMixedPriceAtHead) {
 TEST_F(PriceLevelTest, ValidateAcceptsLongWellFormedList) {
     for (OrderId id = 1; id <= 100; ++id) add(id, static_cast<Quantity>(id));
     EXPECT_TRUE(level.validate());
-    EXPECT_EQ(level.totalquantity, 5050u);
+    EXPECT_EQ(level.total_quantity, 5050u);
 }
 
 // ---------------------------------------------------------------------------
@@ -446,7 +446,7 @@ TEST_F(PriceLevelTest, RandomOpsMatchReferenceModel) {
         for (Order* o : model) expected.push_back(o->id);
         ASSERT_EQ(forwardIds(), expected) << "step " << step;
         ASSERT_EQ(backwardIds(), expected) << "step " << step;
-        ASSERT_EQ(level.totalquantity, modelTotal) << "step " << step;
+        ASSERT_EQ(level.total_quantity, modelTotal) << "step " << step;
         ASSERT_EQ(level.isEmpty(), model.empty()) << "step " << step;
         ASSERT_TRUE(level.validate()) << "step " << step;
     }

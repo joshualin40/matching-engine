@@ -1,8 +1,12 @@
+#pragma once
+
 #include <cstdint>
 #include <cstdio>
 #include <memory>
 #include <vector>
+#include <chrono> 
 #include "orderbook.h"
+#include "types.h"
 
 using namespace me; 
 
@@ -31,13 +35,6 @@ public:
 
 private:
     uint64_t state;
-};
-
-enum class Action : uint8_t { ADD, CANCEL, MODIFY };
-
-struct OrderEvent {
-    Action action;
-    Order order; // ADD: the order to add. CANCEL: order.id. MODIFY: id, new price, new quantity.
 };
 
 // Event mix (percent of events)
@@ -169,4 +166,42 @@ size_t replay(Orderbook& book, const std::vector<OrderEvent>& events) {
     return trades;
 }
 
+// Latency replay
+using Clock = std::chrono::steady_clock; 
+using nanoseconds = int64_t; 
+
+// samples must be sorted and non-empty
+int64_t percentile(const std::vector<int64_t>& sorted, std::size_t p) {
+    std::size_t rank = (sorted.size() * p + 99) / 100;  // round up
+    return sorted[rank - 1];
+}
+
+size_t replayTimed(Orderbook& book, const std::vector<OrderEvent>& events, Clock& clock, std::vector<nanoseconds>& samples) {
+    size_t trades = 0;
+    std::vector<Trade> tradeVec; 
+    for (const OrderEvent& e : events) {
+        auto start = Clock::now(); 
+        switch (e.action) {
+            case Action::ADD: {
+                if (auto result = book.addOrder(e.order, tradeVec)) 
+                    trades += tradeVec.size();
+                tradeVec.clear(); 
+                break;
+            }
+            case Action::CANCEL:
+                book.cancelOrder(e.order.id);
+                break;
+            case Action::MODIFY:
+                book.modifyOrder(e.order.id, e.order.price, e.order.quantity, tradeVec);
+                trades += tradeVec.size();
+                tradeVec.clear();
+                break;
+        }
+        auto end = Clock::now();
+        samples.push_back(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count()
+        ); 
+    }
+    return trades;
+}
 } // namespace

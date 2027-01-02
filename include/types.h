@@ -4,6 +4,10 @@
 #include <list>
 #include <print> 
 #include <memory_resource> 
+#include <variant> 
+#include <vector> 
+#include <map> 
+#include <utility> 
 
 namespace me
 {
@@ -37,6 +41,7 @@ namespace me
         QUANTITYOVERFLOW,
         INVALIDORDER,
         ORDERNOTFOUND,
+        TRADEBUFFERNOTEMPTY, 
         COUNT
     };
 
@@ -71,16 +76,16 @@ namespace me
     {
         Order *head{nullptr};
         Order *tail{nullptr};
-        Quantity totalquantity{};
+        Quantity total_quantity{};
 
         void append(Order* order)
         {
-            if (std::numeric_limits<Quantity>::max() - totalquantity < order->quantity)
+            if (std::numeric_limits<Quantity>::max() - total_quantity < order->quantity)
                 throw std::runtime_error("Incoming Order too large"); 
             order->next = nullptr; 
             order->prev = nullptr; // clear previous links
 
-            totalquantity += order->quantity;
+            total_quantity += order->quantity;
             if (isEmpty())
             {
                 head = order;
@@ -96,7 +101,7 @@ namespace me
         { // precondition: order is in price level
             if (!order)
                 return;
-            totalquantity -= order->quantity;
+            total_quantity -= order->quantity;
             
             if (order == head && order == tail) // Only one order in the list
             {
@@ -141,7 +146,7 @@ namespace me
             if ((head && !tail) || (!head && tail))
                 return false;
             if (!head) 
-                return (totalquantity == 0);
+                return (total_quantity == 0);
             if (head->prev != nullptr || tail->next != nullptr)
                 return false;
 
@@ -167,7 +172,7 @@ namespace me
                 if (curr->price != headprice)
                     return false; 
             }
-            if (quantity_ != totalquantity)
+            if (quantity_ != total_quantity)
                 return false;
 
             return true;
@@ -190,5 +195,23 @@ namespace me
         BookSide(Side side_, std::pmr::memory_resource* nodes) : side(side_), levels(SideCompare{side_}, nodes) {}
         Side side; 
         std::pmr::map<Price, PriceLevel, SideCompare> levels; 
+    }; 
+
+    enum class Action : std::uint8_t {
+        ADD,
+        CANCEL,
+        MODIFY,
+        CLEAR,
+        COUNT
+    };
+
+    struct OrderEvent {
+        Action action;
+        Order order; // ADD: the order to add. CANCEL: order.id. MODIFY: id, new price, new quantity.
+    };
+
+    struct TradeEvent {
+        Action action; // action that produced the TradeEvent
+        std::variant<std::monostate, bool, std::vector<Trade>, RejectReason> event; 
     }; 
 };

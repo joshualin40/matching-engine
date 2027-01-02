@@ -23,6 +23,8 @@ namespace me {
             }
 
             std::expected<void, RejectReason> addOrder(Order order, std::vector<Trade>& trades) {
+                if (!trades.empty()) 
+                    return std::unexpected(RejectReason::TRADEBUFFERNOTEMPTY); 
                 if (order.quantity == 0) 
                     return std::unexpected(RejectReason::ZEROQUANTITY);  
                 if (!order.validate())
@@ -34,7 +36,7 @@ namespace me {
                 BookSide& oppositeSide = order.side == Side::BUY ? asks : bids; 
             
                 if (order.type == OrderType::LIMIT && sameSide.levels.contains(order.price) && 
-                    std::numeric_limits<Quantity>::max() - sameSide.levels[order.price].totalquantity < order.quantity)
+                    std::numeric_limits<Quantity>::max() - sameSide.levels[order.price].total_quantity < order.quantity)
                         return std::unexpected(RejectReason::QUANTITYOVERFLOW); 
                 if (oppositeSide.levels.empty() && order.type == OrderType::MARKET)
                     return std::unexpected(RejectReason::NOLIQUIDITY);
@@ -78,36 +80,36 @@ namespace me {
                 return false; 
             }
             
-            std::expected<void, RejectReason> modifyOrder(const OrderId orderid, Price newprice, Quantity newquantity, std::vector<Trade>& trades) { // change order's price and/or size    
+            std::expected<void, RejectReason> modifyOrder(const OrderId orderid, Price new_price, Quantity new_quantity, std::vector<Trade>& trades) { // change order's price and/or size    
                 auto it = lookup.find(orderid); 
                 if (it == lookup.end())
                     return std::unexpected(RejectReason::ORDERNOTFOUND);
-                if (newprice == it->second->price && newquantity == it->second->quantity)
-                    return {}; 
 
                 Side orderside = it->second->side;
                 OrderType ordertype = it->second->type;  
-                
-                Order oldOrder = *lookup[orderid];
-                cancelOrder(orderid);
-                
-                Order modifiedOrder = Order{orderid, newprice, newquantity, orderside, ordertype}; 
-                if (modifiedOrder.quantity == 0) {
-                    addOrder(oldOrder, trades);
+                Order modifiedOrder = Order{orderid, new_price, new_quantity, orderside, ordertype}; 
+
+                if (modifiedOrder.quantity == 0)
                     return std::unexpected(RejectReason::ZEROQUANTITY);
-                }
-                if (!modifiedOrder.validate()) {
-                    addOrder(oldOrder, trades); 
+                if (!modifiedOrder.validate())
                     return std::unexpected(RejectReason::INVALIDORDER); 
-                }
+                if (modifiedOrder.price == it->second->price && modifiedOrder.quantity == it->second->quantity) // nothing to modify
+                    return {}; 
+                
+                BookSide& same_side = orderside == Side::BUY ? bids : asks;
+                auto new_level = same_side.levels.find(new_price);  
+                if (new_level != same_side.levels.end() && std::numeric_limits<Quantity>::max() - new_level->second.total_quantity < new_quantity)
+                    return std::unexpected(RejectReason::QUANTITYOVERFLOW); 
+
+                cancelOrder(orderid);
                 addOrder(modifiedOrder, trades);
 
                 return {}; 
             }
 
-            bool modifyOrder(const OrderId orderid, Price newprice, Quantity newquantity) { // old modifyOrder so tests still pass  
+            bool modifyOrder(const OrderId orderid, Price new_price, Quantity new_quantity) { // old modifyOrder so tests still pass  
                 std::vector<Trade> trades; 
-                auto res = modifyOrder(orderid, newprice, newquantity, trades); 
+                auto res = modifyOrder(orderid, new_price, new_quantity, trades); 
 
                 return res.has_value(); 
             }
@@ -136,11 +138,11 @@ namespace me {
                 std::println("{:>9}", "ASKS");
                 auto askStop = std::next(asks.levels.begin(), std::min(depth, asks.levels.size()));
                 for (auto it = std::make_reverse_iterator(askStop); it != asks.levels.rend(); ++it)
-                    std::println("${}: {}", it->first, it->second.totalquantity);
+                    std::println("${}: {}", it->first, it->second.total_quantity);
                 std::println("{:>9}", "BIDS");
                 auto bidStop = std::next(bids.levels.begin(), std::min(depth, bids.levels.size()));
                 for (auto it = bids.levels.begin(); it != bidStop; ++it)
-                    std::println("${}: {}", it->first, it->second.totalquantity);
+                    std::println("${}: {}", it->first, it->second.total_quantity);
             }
 
             bool validate() const {
@@ -165,7 +167,7 @@ namespace me {
                     Quantity decrement = std::min(order.quantity, pricelevel.head->quantity); 
                     order.quantity -= decrement; 
                     pricelevel.head->quantity -= decrement; 
-                    pricelevel.totalquantity -= decrement; // decrement totalquantity of pricelevel here
+                    pricelevel.total_quantity -= decrement; // decrement totalquantity of pricelevel here
                     
                 
                     trades.emplace_back(
@@ -195,7 +197,7 @@ namespace me {
                 BookSide& sameSide = slot->side == Side::BUY ? bids : asks; 
                 
                 sameSide.levels[slot->price].append(slot); 
-
+            
                 lookup[slot->id] = slot; 
                 return slot; 
             }
@@ -203,7 +205,7 @@ namespace me {
             static constexpr std::size_t HASH_NODE = std::bit_ceil(16 + sizeof(std::pair<const OrderId, Order*>));
             static constexpr std::size_t MAP_NODE = std::bit_ceil(32 + sizeof(std::pair<const Price, PriceLevel>));
             static constexpr std::size_t BUCKET = 16;
-            
+
             MemoryPool<Order, ORDER_CAPACITY> pool; 
             std::pmr::monotonic_buffer_resource buffer{
                 ORDER_CAPACITY * (HASH_NODE + MAP_NODE + BUCKET)
